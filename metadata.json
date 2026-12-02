@@ -1,0 +1,10 @@
+{
+  "name": "CareerOS",
+  "description": "From Career Confusion to Career Clarity — an AI-powered career operating system for students to discover paths, close skill gaps, build portfolios, find internships, and prepare for interviews.",
+  "requestFramePermissions": [
+    "microphone"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

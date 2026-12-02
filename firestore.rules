@@ -1,0 +1,403 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core security primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'jagadeeshkocheruvu@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isBootstrapAdminEmail() {
+      return isVerified() && request.auth.token.email == 'jagadeeshkocheruvu@gmail.com';
+    }
+
+    // Validation Blueprints
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'email', 'fullName', 'role', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'uid', 'email', 'fullName', 'role', 'avatarUrl', 'collegeName', 'degree',
+          'branch', 'academicYear', 'graduationYear', 'location', 'interests', 'skills',
+          'desiredRole', 'dreamCompanies', 'preferredIndustries', 'goalTrack',
+          'targetSalaryRange', 'dailyLearningMinutes', 'learningStyle', 'experienceLevel',
+          'learningGoals', 'onboardingCompleted', 'assessmentCompleted', 'dailyChallengeCompleted',
+          'xpPoints', 'selectedCareer', 'learningHours',
+          'weeklyStreak', 'portfolioSlug', 'bio', 'githubUrl', 'linkedinUrl',
+          'achievements', 'certifications', 'publicVisibility', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        data.email is string && data.email.size() <= 200 &&
+        data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120 &&
+        data.role in ['student', 'mentor', 'admin'] &&
+        (!('avatarUrl' in data) || (data.avatarUrl is string && data.avatarUrl.size() <= 1000)) &&
+        (!('collegeName' in data) || (data.collegeName is string && data.collegeName.size() <= 160)) &&
+        (!('degree' in data) || (data.degree is string && data.degree.size() <= 120)) &&
+        (!('branch' in data) || (data.branch is string && data.branch.size() <= 120)) &&
+        (!('academicYear' in data) || (data.academicYear is string && data.academicYear.size() <= 40)) &&
+        (!('graduationYear' in data) || (data.graduationYear is string && data.graduationYear.size() <= 10)) &&
+        (!('location' in data) || (data.location is string && data.location.size() <= 120)) &&
+        (!('interests' in data) || (data.interests is list && data.interests.size() <= 30)) &&
+        (!('skills' in data) || (data.skills is list && data.skills.size() <= 60)) &&
+        (!('desiredRole' in data) || (data.desiredRole is string && data.desiredRole.size() <= 120)) &&
+        (!('dreamCompanies' in data) || (data.dreamCompanies is list && data.dreamCompanies.size() <= 25)) &&
+        (!('preferredIndustries' in data) || (data.preferredIndustries is list && data.preferredIndustries.size() <= 25)) &&
+        (!('goalTrack' in data) || data.goalTrack in ['employment', 'higher_studies', 'entrepreneurship']) &&
+        (!('targetSalaryRange' in data) || (data.targetSalaryRange is string && data.targetSalaryRange.size() <= 80)) &&
+        (!('dailyLearningMinutes' in data) || (data.dailyLearningMinutes is number && data.dailyLearningMinutes >= 0 && data.dailyLearningMinutes <= 1440)) &&
+        (!('learningStyle' in data) || (data.learningStyle is string && data.learningStyle.size() <= 60)) &&
+        (!('experienceLevel' in data) || data.experienceLevel in ['Beginner', 'Intermediate', 'Advanced']) &&
+        (!('learningGoals' in data) || (data.learningGoals is string && data.learningGoals.size() <= 600)) &&
+        (!('onboardingCompleted' in data) || data.onboardingCompleted is bool) &&
+        (!('assessmentCompleted' in data) || data.assessmentCompleted is bool) &&
+        (!('dailyChallengeCompleted' in data) || data.dailyChallengeCompleted is bool) &&
+        (!('xpPoints' in data) || (data.xpPoints is number && data.xpPoints >= 0 && data.xpPoints <= 1000000)) &&
+        (!('selectedCareer' in data) || (data.selectedCareer is string && data.selectedCareer.size() <= 120)) &&
+        (!('learningHours' in data) || (data.learningHours is number && data.learningHours >= 0 && data.learningHours <= 100000)) &&
+        (!('weeklyStreak' in data) || (data.weeklyStreak is number && data.weeklyStreak >= 0 && data.weeklyStreak <= 3650)) &&
+        (!('portfolioSlug' in data) || (data.portfolioSlug is string && data.portfolioSlug.size() <= 80)) &&
+        (!('bio' in data) || (data.bio is string && data.bio.size() <= 1000)) &&
+        (!('githubUrl' in data) || (data.githubUrl is string && data.githubUrl.size() <= 400)) &&
+        (!('linkedinUrl' in data) || (data.linkedinUrl is string && data.linkedinUrl.size() <= 400)) &&
+        (!('achievements' in data) || (data.achievements is list && data.achievements.size() <= 30)) &&
+        (!('certifications' in data) || (data.certifications is list && data.certifications.size() <= 30)) &&
+        (!('publicVisibility' in data) || data.publicVisibility is map) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidRoadmap(data) {
+      return data.keys().hasAll(['id', 'userId', 'targetCareer', 'status', 'stages', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'userId', 'targetCareer', 'status', 'stages', 'weeklyGoalHours', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.userId) &&
+        data.targetCareer is string && data.targetCareer.size() >= 1 && data.targetCareer.size() <= 120 &&
+        data.status in ['active', 'paused', 'completed'] &&
+        data.stages is list && data.stages.size() <= 20 &&
+        (!('weeklyGoalHours' in data) || (data.weeklyGoalHours is number && data.weeklyGoalHours >= 0 && data.weeklyGoalHours <= 168)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidProject(data) {
+      return data.keys().hasAll(['id', 'userId', 'title', 'category', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'id', 'userId', 'title', 'description', 'category', 'status', 'techStack',
+          'githubUrl', 'liveUrl', 'imageUrl', 'completionDate', 'isPublic', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.userId) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+        (!('description' in data) || (data.description is string && data.description.size() <= 2000)) &&
+        data.category is string && data.category.size() <= 80 &&
+        data.status in ['Planned', 'Planning', 'In Progress', 'Completed'] &&
+        (!('techStack' in data) || (data.techStack is list && data.techStack.size() <= 20)) &&
+        (!('githubUrl' in data) || (data.githubUrl is string && data.githubUrl.size() <= 500)) &&
+        (!('liveUrl' in data) || (data.liveUrl is string && data.liveUrl.size() <= 500)) &&
+        (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 200000)) &&
+        (!('completionDate' in data) || (data.completionDate is string && data.completionDate.size() <= 30)) &&
+        (!('isPublic' in data) || data.isPublic is bool) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidApplication(data) {
+      return data.keys().hasAll(['id', 'userId', 'title', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'id', 'userId', 'opportunityId', 'title', 'organization', 'category',
+          'status', 'deadline', 'reminderEnabled', 'notes', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.userId) &&
+        (!('opportunityId' in data) || (data.opportunityId is string && data.opportunityId.size() <= 128)) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        (!('organization' in data) || (data.organization is string && data.organization.size() <= 120)) &&
+        (!('category' in data) || (data.category is string && data.category.size() <= 60)) &&
+        data.status in ['Saved', 'Planning to Apply', 'Applied', 'Assessment', 'Interview', 'Selected', 'Rejected'] &&
+        (!('deadline' in data) || (data.deadline is string && data.deadline.size() <= 40)) &&
+        (!('reminderEnabled' in data) || data.reminderEnabled is bool) &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 1000)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidResumeDoc(data) {
+      return data.keys().hasAll(['id', 'userId', 'versionName', 'templateId', 'sections', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'userId', 'versionName', 'templateId', 'sections', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.userId) &&
+        data.versionName is string && data.versionName.size() >= 1 && data.versionName.size() <= 100 &&
+        data.templateId in ['modern', 'executive', 'technical'] &&
+        data.sections is map &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidLearningEntry(data) {
+      return data.keys().hasAll(['id', 'userId', 'entryType', 'topic', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'userId', 'entryType', 'topic', 'payload', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.userId) &&
+        data.entryType in ['bookmark', 'quiz', 'study_log', 'flashcard_set'] &&
+        data.topic is string && data.topic.size() >= 1 && data.topic.size() <= 140 &&
+        (!('payload' in data) || data.payload is map) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidInterviewSession(data) {
+      return data.keys().hasAll(['id', 'userId', 'targetRole', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'id', 'userId', 'targetRole', 'category', 'difficulty', 'status',
+          'overallScore', 'transcript', 'report', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.userId) &&
+        data.targetRole is string && data.targetRole.size() >= 1 && data.targetRole.size() <= 120 &&
+        (!('category' in data) || (data.category is string && data.category.size() <= 60)) &&
+        (!('difficulty' in data) || data.difficulty in ['Beginner', 'Intermediate', 'Advanced']) &&
+        data.status in ['in_progress', 'completed'] &&
+        (!('overallScore' in data) || (data.overallScore is number && data.overallScore >= 0 && data.overallScore <= 100)) &&
+        (!('transcript' in data) || (data.transcript is list && data.transcript.size() <= 30)) &&
+        (!('report' in data) || data.report is map) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPublicPortfolio(data) {
+      return data.keys().hasAll(['slug', 'userId', 'fullName', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'slug', 'userId', 'fullName', 'headline', 'bio', 'skills', 'projects',
+          'achievements', 'certifications', 'education', 'contactEmail',
+          'githubUrl', 'linkedinUrl', 'visibility', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.slug) &&
+        isValidId(data.userId) &&
+        data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120 &&
+        (!('headline' in data) || (data.headline is string && data.headline.size() <= 200)) &&
+        (!('bio' in data) || (data.bio is string && data.bio.size() <= 1000)) &&
+        (!('skills' in data) || (data.skills is list && data.skills.size() <= 60)) &&
+        (!('projects' in data) || (data.projects is list && data.projects.size() <= 30)) &&
+        (!('achievements' in data) || (data.achievements is list && data.achievements.size() <= 30)) &&
+        (!('certifications' in data) || (data.certifications is list && data.certifications.size() <= 30)) &&
+        (!('education' in data) || (data.education is string && data.education.size() <= 240)) &&
+        (!('contactEmail' in data) || (data.contactEmail is string && data.contactEmail.size() <= 200)) &&
+        (!('githubUrl' in data) || (data.githubUrl is string && data.githubUrl.size() <= 400)) &&
+        (!('linkedinUrl' in data) || (data.linkedinUrl is string && data.linkedinUrl.size() <= 400)) &&
+        (!('visibility' in data) || data.visibility is map) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Admins registry
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list: if isBootstrapAdminEmail();
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Connection probe used by startup testConnection()
+    match /test/connection {
+      allow get: if false;
+    }
+
+    // User Profiles & Subcollections
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isBootstrapAdminEmail());
+      allow create: if isVerified() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        (incoming().role in ['student', 'mentor'] || isAdmin()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerified() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            isOwner(userId) &&
+            incoming().role == existing().role &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'fullName', 'avatarUrl', 'collegeName', 'degree', 'branch', 'academicYear',
+              'graduationYear', 'location', 'interests', 'skills', 'desiredRole',
+              'dreamCompanies', 'preferredIndustries', 'goalTrack', 'targetSalaryRange',
+              'dailyLearningMinutes', 'learningStyle', 'experienceLevel', 'learningGoals',
+              'onboardingCompleted', 'assessmentCompleted', 'dailyChallengeCompleted',
+              'xpPoints', 'selectedCareer', 'learningHours', 'weeklyStreak',
+              'portfolioSlug', 'bio', 'githubUrl', 'linkedinUrl', 'achievements',
+              'certifications', 'publicVisibility', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isAdmin();
+
+      match /roadmaps/{roadmapId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(roadmapId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+        allow create: if isVerified() && isValidId(userId) && isValidId(roadmapId) &&
+          isOwner(userId) && isValidRoadmap(incoming()) &&
+          incoming().userId == request.auth.uid &&
+          incoming().createdAt == request.time && incoming().updatedAt == request.time;
+        allow update: if isVerified() && isValidId(userId) && isValidId(roadmapId) &&
+          isValidRoadmap(incoming()) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (isAdmin() || (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['targetCareer', 'status', 'stages', 'weeklyGoalHours', 'updatedAt'])));
+        allow delete: if isVerified() && isValidId(userId) && isValidId(roadmapId) && (isOwner(userId) || isAdmin());
+      }
+
+      match /projects/{projectId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(projectId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+        allow create: if isVerified() && isValidId(userId) && isValidId(projectId) &&
+          isOwner(userId) && isValidProject(incoming()) &&
+          incoming().userId == request.auth.uid &&
+          incoming().createdAt == request.time && incoming().updatedAt == request.time;
+        allow update: if isVerified() && isValidId(userId) && isValidId(projectId) &&
+          isValidProject(incoming()) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (isAdmin() || (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'description', 'category', 'status', 'techStack', 'githubUrl',
+            'liveUrl', 'imageUrl', 'completionDate', 'isPublic', 'updatedAt'
+          ])));
+        allow delete: if isVerified() && isValidId(userId) && isValidId(projectId) && (isOwner(userId) || isAdmin());
+      }
+
+      match /applications/{applicationId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(applicationId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+        allow create: if isVerified() && isValidId(userId) && isValidId(applicationId) &&
+          isOwner(userId) && isValidApplication(incoming()) &&
+          incoming().userId == request.auth.uid &&
+          incoming().createdAt == request.time && incoming().updatedAt == request.time;
+        allow update: if isVerified() && isValidId(userId) && isValidId(applicationId) &&
+          isValidApplication(incoming()) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (isAdmin() || (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'deadline', 'reminderEnabled', 'notes', 'updatedAt'
+          ])));
+        allow delete: if isVerified() && isValidId(userId) && isValidId(applicationId) && (isOwner(userId) || isAdmin());
+      }
+
+      match /resumes/{resumeId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(resumeId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+        allow create: if isVerified() && isValidId(userId) && isValidId(resumeId) &&
+          isOwner(userId) && isValidResumeDoc(incoming()) &&
+          incoming().userId == request.auth.uid &&
+          incoming().createdAt == request.time && incoming().updatedAt == request.time;
+        allow update: if isVerified() && isValidId(userId) && isValidId(resumeId) &&
+          isValidResumeDoc(incoming()) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (isAdmin() || (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly([
+            'versionName', 'templateId', 'sections', 'updatedAt'
+          ])));
+        allow delete: if isVerified() && isValidId(userId) && isValidId(resumeId) && (isOwner(userId) || isAdmin());
+      }
+
+      match /learning/{entryId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(entryId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+        allow create: if isVerified() && isValidId(userId) && isValidId(entryId) &&
+          isOwner(userId) && isValidLearningEntry(incoming()) &&
+          incoming().userId == request.auth.uid &&
+          incoming().createdAt == request.time && incoming().updatedAt == request.time;
+        allow update: if isVerified() && isValidId(userId) && isValidId(entryId) &&
+          isValidLearningEntry(incoming()) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (isAdmin() || (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['topic', 'payload', 'updatedAt'])));
+        allow delete: if isVerified() && isValidId(userId) && isValidId(entryId) && (isOwner(userId) || isAdmin());
+      }
+
+      match /interviews/{sessionId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(sessionId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+        allow create: if isVerified() && isValidId(userId) && isValidId(sessionId) &&
+          isOwner(userId) && isValidInterviewSession(incoming()) &&
+          incoming().userId == request.auth.uid &&
+          incoming().createdAt == request.time && incoming().updatedAt == request.time;
+        allow update: if isVerified() && isValidId(userId) && isValidId(sessionId) &&
+          isValidInterviewSession(incoming()) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time && (
+            isAdmin() || (
+              isOwner(userId) &&
+              existing().status != 'completed' &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'overallScore', 'transcript', 'report', 'updatedAt'])
+            )
+          );
+        allow delete: if isVerified() && isValidId(userId) && isValidId(sessionId) && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    // Public Portfolios (explicitly opted-in public projection)
+    match /portfolios/{slug} {
+      allow get: if isValidId(slug);
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isVerified() && isValidId(slug) &&
+        isValidPublicPortfolio(incoming()) &&
+        incoming().slug == slug &&
+        incoming().userId == request.auth.uid &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(slug) &&
+        isValidPublicPortfolio(incoming()) &&
+        incoming().slug == existing().slug &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || (existing().userId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly([
+          'fullName', 'headline', 'bio', 'skills', 'projects', 'achievements',
+          'certifications', 'education', 'contactEmail', 'githubUrl', 'linkedinUrl',
+          'visibility', 'updatedAt'
+        ])));
+      allow delete: if isVerified() && isValidId(slug) && (existing().userId == request.auth.uid || isAdmin());
+    }
+  }
+}
