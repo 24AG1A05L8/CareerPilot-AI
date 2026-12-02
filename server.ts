@@ -13,6 +13,7 @@ import {
   runResumeAnalyzer,
   runSkillGapPlan,
 } from './server/geminiService.ts';
+import { checkRateLimit } from './server/rateLimiter.ts';
 
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
@@ -20,6 +21,32 @@ const isProduction = process.env.NODE_ENV === 'production';
 
 app.set('trust proxy', true);
 app.use(express.json({ limit: '12mb' }));
+
+// Security Headers Middleware
+app.use((_req: Request, res: Response, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(self), geolocation=()');
+  next();
+});
+
+const aiRateLimiter = (req: Request, res: Response, next: () => void) => {
+  const ip = req.ip || req.socket.remoteAddress || '127.0.0.1';
+  const { allowed, retryAfter } = checkRateLimit(ip);
+  if (!allowed) {
+    res.setHeader('Retry-After', String(retryAfter));
+    res.status(429).json({
+      error: 'Rate limit exceeded. Please wait a moment before sending another AI request.',
+      retryAfter,
+    });
+    return;
+  }
+  next();
+};
+
+app.use('/api/ai', aiRateLimiter);
 
 app.get('/api/health', (_req: Request, res: Response) => {
   const hasKey = Boolean(

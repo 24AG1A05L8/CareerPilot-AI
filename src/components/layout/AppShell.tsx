@@ -171,6 +171,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen flex overflow-x-hidden bg-slate-50 text-slate-900 dark:bg-[#0B1020] dark:text-[#F8FAFC]">
+      {/* Skip to Main Content Link for Keyboard Accessibility (WCAG 2.4.1) */}
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2 focus:bg-[#7C5CFC] focus:text-white focus:rounded-lg focus:shadow-lg focus:outline-none font-medium text-sm transition-all"
+      >
+        Skip to main content
+      </a>
+
       {/* Desktop collapsible sidebar */}
       <aside
         className={`hidden lg:flex lg:sticky lg:top-0 lg:h-screen flex-col shrink-0 border-r border-slate-200 dark:border-slate-800/80 bg-white dark:bg-[#111A2E] transition-[width] duration-200 no-print ${
@@ -234,11 +242,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Mobile slide-over drawer */}
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex no-print">
-          <div
-            className="fixed inset-0 bg-slate-950/60"
+          <button
+            type="button"
+            aria-label="Close navigation drawer"
+            className="fixed inset-0 bg-slate-950/60 cursor-default border-0"
             onClick={() => setMobileOpen(false)}
           />
-          <aside className="relative w-72 max-w-[85vw] flex flex-col bg-white dark:bg-[#111A2E] border-r border-slate-200 dark:border-slate-800 z-10">
+          <aside className="relative w-72 max-w-[85vw] flex flex-col bg-white dark:bg-[#111A2E] border-r border-slate-200 dark:border-slate-800 z-10 shadow-2xl">
             <div className="h-16 flex items-center justify-between px-4 border-b border-slate-200 dark:border-slate-800">
               <span className="font-display font-bold text-lg text-slate-900 dark:text-white">
                 CareerOS
@@ -347,7 +357,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 pb-24 max-w-[1440px] w-full mx-auto">
+        <main id="main-content" tabIndex={-1} className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 pb-24 max-w-[1440px] w-full mx-auto focus:outline-none">
           {children}
         </main>
       </div>

@@ -1,0 +1,17 @@
+{
+  "name": "CareerOS — AI Career Operating System",
+  "short_name": "CareerOS",
+  "description": "From Career Confusion to Career Clarity. AI career discovery, roadmaps, skill gap analysis, and interview prep.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0B1020",
+  "theme_color": "#7C5CFC",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -57,6 +57,14 @@ export default function LandingPage() {
 
   return (
     <div className="min-h-screen bg-[#0B1020] text-[#F8FAFC] overflow-x-hidden">
+      {/* Skip to Content for Keyboard Navigation */}
+      <a
+        href="#main-landing"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2 focus:bg-[#7C5CFC] focus:text-white focus:rounded-lg focus:shadow-lg focus:outline-none font-medium text-sm transition-all"
+      >
+        Skip to main content
+      </a>
+
       {/* Top Bar Contract: 3 zones separated by gap-8 */}
       <header className="sticky top-0 z-40 border-b border-slate-800/80 bg-[#0B1020]/90 backdrop-blur-md">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
@@ -67,7 +75,7 @@ export default function LandingPage() {
             CareerOS
           </Link>
 
-          <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-300">
+          <nav aria-label="Main navigation" className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-300">
             <a href="#features" className="hover:text-white transition-colors whitespace-nowrap shrink-0">
               Features
             </a>
@@ -97,8 +105,9 @@ export default function LandingPage() {
         </div>
       </header>
 
-      {/* 1. Hero Section */}
-      <section className="relative pt-14 pb-16 sm:pt-20 sm:pb-24 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+      <main id="main-landing" tabIndex={-1} className="focus:outline-none">
+        {/* 1. Hero Section */}
+        <section className="relative pt-14 pb-16 sm:pt-20 sm:pb-24 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
         <div className="grid lg:grid-cols-12 gap-10 lg:gap-12 items-stretch">
           <div className="lg:col-span-6 flex flex-col justify-center">
             <p className="text-xs font-medium tracking-wide text-[#22D3EE] mb-4">
@@ -615,8 +624,10 @@ export default function LandingPage() {
               >
                 <button
                   type="button"
+                  id={`faq-btn-${idx}`}
                   onClick={() => setOpenFaq(isOpen ? null : idx)}
                   aria-expanded={isOpen}
+                  aria-controls={`faq-answer-${idx}`}
                   className="w-full flex items-center justify-between gap-4 px-5 py-4 text-left text-sm sm:text-base font-medium text-white hover:bg-[#172238] transition-colors cursor-pointer"
                 >
                   <span>{item.q}</span>
@@ -627,7 +638,12 @@ export default function LandingPage() {
                   />
                 </button>
                 {isOpen && (
-                  <div className="px-5 pb-4 text-sm text-slate-300 leading-relaxed border-t border-slate-800/80 pt-3">
+                  <div
+                    id={`faq-answer-${idx}`}
+                    role="region"
+                    aria-labelledby={`faq-btn-${idx}`}
+                    className="px-5 pb-4 text-sm text-slate-300 leading-relaxed border-t border-slate-800/80 pt-3"
+                  >
                     {item.a}
                   </div>
                 )}
@@ -664,6 +680,7 @@ export default function LandingPage() {
           </div>
         </div>
       </section>
+      </main>
 
       {/* 14. Quiet Footer */}
       <footer className="border-t border-slate-800/80 py-10 px-4 sm:px-6 lg:px-8">

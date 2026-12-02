@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://careeros-3468.ai.studio/sitemap.xml
