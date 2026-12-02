@@ -404,6 +404,10 @@ export default function ProjectsPage() {
                   src={proj.imageUrl || DEMO_IMAGES.projectFintech}
                   alt={proj.title}
                   referrerPolicy="no-referrer"
+                  loading="lazy"
+                  decoding="async"
+                  width={400}
+                  height={176}
                   className="w-full h-44 object-cover bg-[#172238]"
                 />
                 <div className="p-5 space-y-2.5">

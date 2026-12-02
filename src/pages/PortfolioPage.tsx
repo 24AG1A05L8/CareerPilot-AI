@@ -312,6 +312,10 @@ export default function PortfolioPage() {
               src={profile.avatarUrl || DEMO_IMAGES.avatarLead}
               alt={displayName}
               referrerPolicy="no-referrer"
+              loading="lazy"
+              decoding="async"
+              width={80}
+              height={80}
               className="w-20 h-20 rounded-2xl object-cover border border-slate-200 dark:border-slate-700"
             />
             <div>
@@ -394,6 +398,10 @@ export default function PortfolioPage() {
                   src={p.imageUrl || DEMO_IMAGES.projectFintech}
                   alt={p.title}
                   referrerPolicy="no-referrer"
+                  loading="lazy"
+                  decoding="async"
+                  width={400}
+                  height={160}
                   className="w-full h-40 object-cover"
                 />
                 <div className="p-5 space-y-2">

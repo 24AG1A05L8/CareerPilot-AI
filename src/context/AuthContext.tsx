@@ -48,16 +48,33 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [firestoreConnected, setFirestoreConnected] = useState(true);
 
   useEffect(() => {
-    testFirestoreConnection().then(setFirestoreConnected);
-    const unsub = onAuthStateChanged(auth, (user) => {
-      setFirebaseUser(user);
-      if (user) {
-        setAuthMode('firebase');
-        localStorage.removeItem('careeros-demo-active');
-      }
-      setAuthReady(true);
-    });
-    return unsub;
+    let unsub: (() => void) | null = null;
+    let idleHandle: number | null = null;
+
+    const scheduleInit = () => {
+      unsub = onAuthStateChanged(auth, (user) => {
+        setFirebaseUser(user);
+        if (user) {
+          setAuthMode('firebase');
+          localStorage.removeItem('careeros-demo-active');
+          testFirestoreConnection().then(setFirestoreConnected);
+        }
+        setAuthReady(true);
+      });
+    };
+
+    if (window.location.pathname === '/' && typeof window.requestIdleCallback === 'function') {
+      idleHandle = window.requestIdleCallback(scheduleInit, { timeout: 1200 });
+      return () => {
+        if (idleHandle !== null) window.cancelIdleCallback(idleHandle);
+        if (unsub) unsub();
+      };
+    } else {
+      scheduleInit();
+      return () => {
+        if (unsub) unsub();
+      };
+    }
   }, []);
 
   const enterDemoMode = (role: UserRole = 'student') => {

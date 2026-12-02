@@ -15,11 +15,12 @@ import type {
 } from '../types/career';
 
 export const DEMO_IMAGES = {
-  heroStudio: '/src/assets/images/hero_careeros_studio_1796228548534.jpg',
-  projectAi: '/src/assets/images/project_ai_analytics_1796228548403.jpg',
-  projectCloud: '/src/assets/images/project_cloud_infra_1796228549438.jpg',
-  projectFintech: '/src/assets/images/project_fintech_app_1796228549057.jpg',
-  avatarLead: '/src/assets/images/avatar_student_lead_1796228549319.jpg',
+  heroStudio: '/src/assets/images/hero_careeros_studio_1796228548534.webp',
+  heroStudioSm: '/src/assets/images/hero_careeros_studio_1796228548534_sm.webp',
+  projectAi: '/src/assets/images/project_ai_analytics_1796228548403.webp',
+  projectCloud: '/src/assets/images/project_cloud_infra_1796228549438.webp',
+  projectFintech: '/src/assets/images/project_fintech_app_1796228549057.webp',
+  avatarLead: '/src/assets/images/avatar_student_lead_1796228549319.webp',
 };
 
 export const INITIAL_DEMO_PROFILE: StudentProfile = {

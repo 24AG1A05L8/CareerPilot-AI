@@ -100,12 +100,7 @@ export default function LandingPage() {
       {/* 1. Hero Section */}
       <section className="relative pt-14 pb-16 sm:pt-20 sm:pb-24 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
         <div className="grid lg:grid-cols-12 gap-10 lg:gap-12 items-stretch">
-          <motion.div
-            initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.45 }}
-            className="lg:col-span-6 flex flex-col justify-center"
-          >
+          <div className="lg:col-span-6 flex flex-col justify-center">
             <p className="text-xs font-medium tracking-wide text-[#22D3EE] mb-4">
               CareerOS · From Career Confusion to Career Clarity
             </p>
@@ -148,15 +143,10 @@ export default function LandingPage() {
                 <p className="text-xs text-slate-400 mt-0.5">Student · Mentor · Admin</p>
               </div>
             </div>
-          </motion.div>
+          </div>
 
           {/* Interactive Dashboard Preview Card */}
-          <motion.div
-            initial={{ opacity: 0, y: 18 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay: 0.1 }}
-            className="lg:col-span-6 rounded-2xl border border-slate-800 bg-[#111A2E] p-5 sm:p-6 flex flex-col justify-between"
-          >
+          <div className="lg:col-span-6 rounded-2xl border border-slate-800 bg-[#111A2E] p-5 sm:p-6 flex flex-col justify-between">
             <div>
               <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-800">
                 <div>
@@ -165,13 +155,21 @@ export default function LandingPage() {
                     Aarav Sharma · Full Stack Developer Track
                   </h2>
                 </div>
-                <div className="flex items-center gap-1 p-1 rounded-lg bg-[#0B1020] border border-slate-800">
+                <div
+                  role="tablist"
+                  aria-label="Workspace preview tabs"
+                  className="flex items-center gap-1 p-1 rounded-lg bg-[#0B1020] border border-slate-800"
+                >
                   {(['readiness', 'roadmap', 'skills'] as const).map((tab) => (
                     <button
                       key={tab}
                       type="button"
+                      role="tab"
+                      id={`tab-${tab}`}
+                      aria-controls={`tabpanel-${tab}`}
+                      aria-selected={previewTab === tab}
                       onClick={() => setPreviewTab(tab)}
-                      className={`px-2.5 py-1 rounded-md text-xs font-medium capitalize transition-colors whitespace-nowrap ${
+                      className={`px-2.5 py-1 rounded-md text-xs font-medium capitalize transition-colors whitespace-nowrap cursor-pointer ${
                         previewTab === tab
                           ? 'bg-[#7C5CFC] text-white'
                           : 'text-slate-400 hover:text-white'
@@ -184,7 +182,12 @@ export default function LandingPage() {
               </div>
 
               {previewTab === 'readiness' && (
-                <div className="mt-5 space-y-4">
+                <div
+                  role="tabpanel"
+                  id="tabpanel-readiness"
+                  aria-labelledby="tab-readiness"
+                  className="mt-5 space-y-4"
+                >
                   <div className="flex items-center justify-between rounded-xl bg-[#172238] border border-slate-800 p-4">
                     <div>
                       <p className="text-xs text-slate-400">Explainable Readiness Score</p>
@@ -213,7 +216,12 @@ export default function LandingPage() {
               )}
 
               {previewTab === 'roadmap' && (
-                <div className="mt-5 space-y-3">
+                <div
+                  role="tabpanel"
+                  id="tabpanel-roadmap"
+                  aria-labelledby="tab-roadmap"
+                  className="mt-5 space-y-3"
+                >
                   {[
                     { stage: '01. TypeScript & Git Foundations', status: 'Completed · 100%' },
                     { stage: '02. Modern React & Accessibility', status: 'Completed · 100%' },
@@ -232,7 +240,12 @@ export default function LandingPage() {
               )}
 
               {previewTab === 'skills' && (
-                <div className="mt-5 space-y-3">
+                <div
+                  role="tabpanel"
+                  id="tabpanel-skills"
+                  aria-labelledby="tab-skills"
+                  className="mt-5 space-y-3"
+                >
                   {[
                     { name: 'React & TypeScript', pct: 86, state: 'Strong' },
                     { name: 'Node.js & REST APIs', pct: 68, state: 'Developing' },
@@ -270,7 +283,7 @@ export default function LandingPage() {
                 Launch Interactive Demo →
               </button>
             </div>
-          </motion.div>
+          </div>
         </div>
       </section>
 
@@ -330,12 +343,23 @@ export default function LandingPage() {
       <section id="how-it-works" className="py-20 border-y border-slate-800/80 bg-[#111A2E]/40 px-4 sm:px-6 lg:px-8">
         <div className="max-w-7xl mx-auto grid lg:grid-cols-12 gap-10 items-stretch">
           <div className="lg:col-span-5 rounded-2xl overflow-hidden border border-slate-800 bg-[#172238]">
-            <img
-              src={DEMO_IMAGES.heroStudio}
-              alt="Students collaborating in a modern technology career studio"
-              referrerPolicy="no-referrer"
-              className="w-full h-72 lg:h-full object-cover"
-            />
+            <picture>
+              <source
+                type="image/webp"
+                srcSet={`${DEMO_IMAGES.heroStudioSm} 480w, ${DEMO_IMAGES.heroStudio} 800w`}
+                sizes="(max-width: 768px) 100vw, 500px"
+              />
+              <img
+                src={DEMO_IMAGES.heroStudio}
+                alt="Students collaborating in a modern technology career studio"
+                referrerPolicy="no-referrer"
+                loading="lazy"
+                decoding="async"
+                width={600}
+                height={500}
+                className="w-full h-72 lg:h-full object-cover"
+              />
+            </picture>
           </div>
           <div className="lg:col-span-7 flex flex-col justify-center space-y-8">
             <div>
@@ -471,6 +495,10 @@ export default function LandingPage() {
                   src={card.img}
                   alt={card.title}
                   referrerPolicy="no-referrer"
+                  loading="lazy"
+                  decoding="async"
+                  width={400}
+                  height={200}
                   className="w-full h-48 object-cover"
                 />
                 <div className="p-5">

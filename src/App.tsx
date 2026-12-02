@@ -6,11 +6,12 @@ import React, { useEffect } from 'react';
 import { BrowserRouter, Link, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { ConfirmDialog, ToastContainer } from './components/common/FeedbackOverlays';
-import { AppShell } from './components/layout/AppShell';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { CareerDataProvider, useCareerData } from './context/CareerDataContext';
 import { ThemeProvider } from './context/ThemeContext';
 import type { UserRole } from './types/career';
+
+const AppShell = React.lazy(() => import('./components/layout/AppShell').then((m) => ({ default: m.AppShell })));
 
 const LandingPage = React.lazy(() => import('./pages/LandingPage'));
 const AuthPage = React.lazy(() => import('./pages/AuthPage'));

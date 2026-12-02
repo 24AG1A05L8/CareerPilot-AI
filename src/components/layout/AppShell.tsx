@@ -26,6 +26,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { useCareerData } from '../../context/CareerDataContext';
 import { useTheme } from '../../context/ThemeContext';
+import { DEMO_IMAGES } from '../../data/demoData';
 import type { UserRole } from '../../types/career';
 import { CareerAgentWidget } from '../common/CareerAgentWidget';
 
@@ -330,9 +331,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               className="flex items-center gap-2.5 pl-2 pr-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-[#172238] transition-colors shrink-0"
             >
               <img
-                src={profile.avatarUrl || '/src/assets/images/avatar_student_lead_1796228549319.jpg'}
+                src={profile.avatarUrl || DEMO_IMAGES.avatarLead}
                 alt={profile.fullName}
                 referrerPolicy="no-referrer"
+                loading="lazy"
+                decoding="async"
+                width={24}
+                height={24}
                 className="w-6 h-6 rounded-full object-cover"
               />
               <span className="hidden md:inline text-xs font-medium text-slate-800 dark:text-slate-200 max-w-[120px] truncate">
