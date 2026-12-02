@@ -10,23 +10,25 @@ import { AppShell } from './components/layout/AppShell';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { CareerDataProvider, useCareerData } from './context/CareerDataContext';
 import { ThemeProvider } from './context/ThemeContext';
-import AuthPage from './pages/AuthPage';
-import AchievementsPage from './pages/AchievementsPage';
-import DashboardPage from './pages/DashboardPage';
-import DiscoveryPage from './pages/DiscoveryPage';
-import InterviewPage from './pages/InterviewPage';
-import LandingPage from './pages/LandingPage';
-import LearningPage from './pages/LearningPage';
-import OnboardingPage from './pages/OnboardingPage';
-import OpportunitiesPage from './pages/OpportunitiesPage';
-import PortfolioPage from './pages/PortfolioPage';
-import ProfilePage from './pages/ProfilePage';
-import ProjectsPage from './pages/ProjectsPage';
-import ResumePage from './pages/ResumePage';
-import RoadmapPage from './pages/RoadmapPage';
-import { AdminConsolePage, MentorWorkspacePage } from './pages/RoleWorkspacesPage';
-import SkillGapPage from './pages/SkillGapPage';
 import type { UserRole } from './types/career';
+
+const LandingPage = React.lazy(() => import('./pages/LandingPage'));
+const AuthPage = React.lazy(() => import('./pages/AuthPage'));
+const PortfolioPage = React.lazy(() => import('./pages/PortfolioPage'));
+const OnboardingPage = React.lazy(() => import('./pages/OnboardingPage'));
+const DashboardPage = React.lazy(() => import('./pages/DashboardPage'));
+const DiscoveryPage = React.lazy(() => import('./pages/DiscoveryPage'));
+const RoadmapPage = React.lazy(() => import('./pages/RoadmapPage'));
+const LearningPage = React.lazy(() => import('./pages/LearningPage'));
+const SkillGapPage = React.lazy(() => import('./pages/SkillGapPage'));
+const ProjectsPage = React.lazy(() => import('./pages/ProjectsPage'));
+const OpportunitiesPage = React.lazy(() => import('./pages/OpportunitiesPage'));
+const ResumePage = React.lazy(() => import('./pages/ResumePage'));
+const InterviewPage = React.lazy(() => import('./pages/InterviewPage'));
+const AchievementsPage = React.lazy(() => import('./pages/AchievementsPage'));
+const ProfilePage = React.lazy(() => import('./pages/ProfilePage'));
+const MentorWorkspacePage = React.lazy(() => import('./pages/RoleWorkspacesPage').then(m => ({ default: m.MentorWorkspacePage })));
+const AdminConsolePage = React.lazy(() => import('./pages/RoleWorkspacesPage').then(m => ({ default: m.AdminConsolePage })));
 
 function ProtectedWorkspace({
   children,
@@ -113,7 +115,14 @@ export default function App() {
               <AutostartHandler />
               <ToastContainer />
               <ConfirmDialog />
-              <Routes>
+              <React.Suspense
+                fallback={
+                  <div className="min-h-screen flex items-center justify-center bg-[#0B1020] text-slate-300 text-sm">
+                    Loading CareerOS...
+                  </div>
+                }
+              >
+                <Routes>
                 <Route path="/" element={<LandingPage />} />
                 <Route path="/auth" element={<AuthPage />} />
                 <Route path="/portfolio/:slug" element={<PublicOrWorkspacePortfolio />} />
@@ -232,6 +241,7 @@ export default function App() {
                 />
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
+              </React.Suspense>
             </BrowserRouter>
           </CareerDataProvider>
         </AuthProvider>
