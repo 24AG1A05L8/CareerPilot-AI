@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import express, { type Request, type Response } from 'express';
+import compression from 'compression';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
@@ -20,6 +21,7 @@ const PORT = Number(process.env.PORT || 3000);
 const isProduction = process.env.NODE_ENV === 'production';
 
 app.set('trust proxy', true);
+app.use(compression());
 app.use(express.json({ limit: '12mb' }));
 
 // Security Headers Middleware
