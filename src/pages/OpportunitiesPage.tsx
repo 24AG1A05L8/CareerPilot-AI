@@ -3,6 +3,7 @@ import {
   Bell,
   Bookmark,
   Briefcase,
+  ExternalLink,
   Info,
   Loader2,
   Search,
@@ -63,6 +64,7 @@ export default function OpportunitiesPage() {
   } = useCareerData();
 
   const [viewTab, setViewTab] = useState<'discover' | 'tracker'>('discover');
+  const [sourceFilter, setSourceFilter] = useState<'all' | 'verified' | 'demo'>('all');
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<string>('All');
   const [workModeFilter, setWorkModeFilter] = useState<string>('All');
@@ -79,6 +81,8 @@ export default function OpportunitiesPage() {
   const rankedOpportunities = useMemo(() => {
     const matched = matchOpportunities(opportunities, profile);
     return matched.filter(({ opportunity }) => {
+      if (sourceFilter === 'verified' && opportunity.sourceType !== 'verified') return false;
+      if (sourceFilter === 'demo' && opportunity.sourceType !== 'demo') return false;
       if (categoryFilter !== 'All' && opportunity.category !== categoryFilter) return false;
       if (workModeFilter !== 'All' && opportunity.workMode !== workModeFilter) return false;
       if (expFilter !== 'All' && opportunity.experienceLevel !== expFilter) return false;
@@ -90,11 +94,11 @@ export default function OpportunitiesPage() {
       }
       return true;
     });
-  }, [categoryFilter, compFilter, expFilter, opportunities, profile, search, workModeFilter]);
+  }, [categoryFilter, compFilter, expFilter, opportunities, profile, search, sourceFilter, workModeFilter]);
 
   const handleSaveOpportunity = async (opp: OpportunityItem, status: ApplicationStatus = 'Saved') => {
     const existing = applications.find((a) => a.opportunityId === opp.id);
-    await upsertApplication({
+    const ok = await upsertApplication({
       id: existing?.id ?? `app-${opp.id}`,
       opportunityId: opp.id,
       opportunityTitle: opp.title,
@@ -106,11 +110,13 @@ export default function OpportunitiesPage() {
       alertEnabled: true,
       updatedAt: new Date().toISOString().slice(0, 10),
     });
-    pushToast({
-      title: status === 'Saved' ? 'Saved with deadline alert' : `Moved to ${status}`,
-      message: opp.title,
-      tone: 'success',
-    });
+    if (ok) {
+      pushToast({
+        title: status === 'Saved' ? 'Saved with deadline alert' : `Moved to ${status}`,
+        message: opp.title,
+        tone: 'success',
+      });
+    }
   };
 
   const handleRunAssistant = async (opp: OpportunityItem) => {
@@ -176,12 +182,38 @@ export default function OpportunitiesPage() {
         </div>
       </div>
 
-      {/* Demo Data Notice */}
-      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#111A2E] px-4 py-3 flex items-start gap-2.5 text-xs text-slate-600 dark:text-slate-300">
-        <Info className="w-4 h-4 text-[#22D3EE] shrink-0 mt-0.5" />
-        <span>
-          Listings below are clearly labeled <strong>Sample / Demo Data</strong> for practicing matching, deadline tracking, and AI application prep without fabricating live job feeds.
-        </span>
+      {/* Verified vs Sample Transparency Notice + Source Filter */}
+      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#111A2E] px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600 dark:text-slate-300">
+        <div className="flex items-start gap-2.5 max-w-2xl">
+          <Info className="w-4 h-4 text-[#22D3EE] shrink-0 mt-0.5" />
+          <span>
+            <strong>Verified Official Programs</strong> link directly to official portals (GSoC, MLH, LFX, Outreachy).{' '}
+            <strong>Sample Demo Data</strong> entries exist strictly for skill-match & AI application practice.
+          </span>
+        </div>
+
+        {viewTab === 'discover' && (
+          <div className="flex items-center gap-1 p-1 rounded-lg bg-white dark:bg-[#0B1020] border border-slate-200 dark:border-slate-800">
+            {[
+              { id: 'all', label: 'All Sources' },
+              { id: 'verified', label: 'Verified Portals' },
+              { id: 'demo', label: 'Sample Demo' },
+            ].map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setSourceFilter(item.id as typeof sourceFilter)}
+                className={`px-2.5 py-1 rounded-md text-xs font-medium whitespace-nowrap cursor-pointer ${
+                  sourceFilter === item.id
+                    ? 'bg-[#7C5CFC] text-white'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {viewTab === 'discover' ? (
@@ -257,6 +289,7 @@ export default function OpportunitiesPage() {
             <div className="grid lg:grid-cols-2 gap-5">
               {rankedOpportunities.map(({ opportunity, matchScore, matchedSkills, missingSkills }) => {
                 const tracked = applications.find((a) => a.opportunityId === opportunity.id);
+                const isVerified = opportunity.sourceType === 'verified' && !opportunity.isDemoData;
                 return (
                   <article
                     key={opportunity.id}
@@ -266,7 +299,10 @@ export default function OpportunitiesPage() {
                       <div className="flex items-start justify-between gap-3">
                         <div>
                           <p className="text-xs text-slate-500 dark:text-slate-400">
-                            {opportunity.category} · {opportunity.workMode} · {opportunity.compensation} · Demo Data
+                            {opportunity.category} · {opportunity.workMode} · {opportunity.compensation} ·{' '}
+                            <span className={isVerified ? 'text-[#22C55E] font-medium' : 'text-amber-500 font-medium'}>
+                              {isVerified ? 'Verified Official Portal' : 'Sample Demo Listing'}
+                            </span>
                           </p>
                           <h2 className="text-base font-semibold text-slate-900 dark:text-white mt-1">
                             {opportunity.title}
@@ -302,13 +338,13 @@ export default function OpportunitiesPage() {
                         )}
                         <p>
                           <strong className="text-slate-800 dark:text-slate-200">Eligibility:</strong>{' '}
-                          {opportunity.eligibility} · Verified {opportunity.lastVerified}
+                          {opportunity.eligibility} · Checked {opportunity.lastVerified}
                         </p>
                       </div>
                     </div>
 
                     <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <button
                           type="button"
                           onClick={() => handleSaveOpportunity(opportunity, 'Saved')}
@@ -329,6 +365,17 @@ export default function OpportunitiesPage() {
                           >
                             Mark Applied
                           </button>
+                        )}
+                        {isVerified && opportunity.applicationUrl && (
+                          <a
+                            href={opportunity.applicationUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#22D3EE]/40 text-[#22D3EE] text-xs font-medium hover:bg-[#22D3EE]/10"
+                          >
+                            <span>Official Portal</span>
+                            <ExternalLink className="w-3 h-3" />
+                          </a>
                         )}
                       </div>
 

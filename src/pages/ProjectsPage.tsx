@@ -169,10 +169,12 @@ export default function ProjectsPage() {
       completionDate,
       createdAt: new Date().toISOString().slice(0, 10),
     };
-    await saveProject(item);
-    setShowForm(false);
-    resetForm();
-    pushToast({ title: editingId ? 'Project updated' : 'Project added to portfolio', tone: 'success' });
+    const ok = await saveProject(item);
+    if (ok) {
+      setShowForm(false);
+      resetForm();
+      pushToast({ title: editingId ? 'Project updated' : 'Project added to portfolio', tone: 'success' });
+    }
   };
 
   const handleDelete = (proj: ProjectItem) => {
@@ -181,8 +183,10 @@ export default function ProjectsPage() {
       description: 'This will remove the project from your CareerOS showcase and public portfolio.',
       confirmLabel: 'Delete Project',
       onConfirm: async () => {
-        await deleteProject(proj.id);
-        pushToast({ title: `Deleted ${proj.title}`, tone: 'info' });
+        const ok = await deleteProject(proj.id);
+        if (ok) {
+          pushToast({ title: `Deleted ${proj.title}`, tone: 'info' });
+        }
       },
     });
   };

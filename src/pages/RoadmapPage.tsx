@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import {
+  BookOpen,
   Calendar,
   CheckCircle2,
   Circle,
+  ExternalLink,
   Loader2,
   PauseCircle,
   PlayCircle,
@@ -49,6 +51,7 @@ export default function RoadmapPage() {
           objective: string;
           skills: string[];
           topics: string[];
+          resources?: { title: string; type: string; url?: string }[];
           tasks: string[];
           projectSuggestion: string;
           estimatedDuration: string;
@@ -67,7 +70,7 @@ export default function RoadmapPage() {
           objective: st.objective,
           skills: st.skills ?? [],
           topics: st.topics ?? [],
-          resources: [],
+          resources: Array.isArray(st.resources) ? st.resources : [],
           tasks: (st.tasks ?? ['Complete stage practice task']).map((t, ti) => ({
             id: `rtask-${idx}-${ti}`,
             title: t,
@@ -79,9 +82,11 @@ export default function RoadmapPage() {
           endDate: '2026-12-19',
           status: idx === 0 ? 'In Progress' : 'Upcoming',
         }));
-        await setRoadmapStages(stages);
+        const ok = await setRoadmapStages(stages);
         setExpandedStage(stages[0].id);
-        pushToast({ title: `AI Roadmap generated for ${selectedCareer}`, tone: 'success' });
+        if (ok) {
+          pushToast({ title: `AI Roadmap generated for ${selectedCareer}`, tone: 'success' });
+        }
       }
     } catch (err) {
       pushToast({
@@ -97,10 +102,12 @@ export default function RoadmapPage() {
   const handleAddCustomTask = async (stageId: string) => {
     const title = (newTaskTitleByStage[stageId] || '').trim();
     if (!title) return;
-    await addCustomRoadmapTask(stageId, title, newTaskDueByStage[stageId]);
+    const ok = await addCustomRoadmapTask(stageId, title, newTaskDueByStage[stageId]);
     setNewTaskTitleByStage((p) => ({ ...p, [stageId]: '' }));
     setNewTaskDueByStage((p) => ({ ...p, [stageId]: '' }));
-    pushToast({ title: 'Task added to roadmap', tone: 'success' });
+    if (ok) {
+      pushToast({ title: 'Task added to roadmap', tone: 'success' });
+    }
   };
 
   return (
@@ -245,6 +252,40 @@ export default function RoadmapPage() {
                       <p className="text-slate-600 dark:text-slate-300">{stage.projectSuggestion || 'Capstone build'}</p>
                     </div>
                   </div>
+
+                  {/* Curated & AI Recommended Resources */}
+                  {stage.resources && stage.resources.length > 0 && (
+                    <div className="space-y-2">
+                      <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                        <BookOpen className="w-3.5 h-3.5 text-[#22D3EE]" />
+                        <span>Recommended Learning Resources</span>
+                      </h3>
+                      <div className="grid sm:grid-cols-2 gap-2.5">
+                        {stage.resources.map((res, rIdx) => (
+                          <div
+                            key={`${res.title}-${rIdx}`}
+                            className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#172238] px-3.5 py-2.5 text-xs"
+                          >
+                            <div className="min-w-0">
+                              <p className="font-medium text-slate-900 dark:text-white truncate">{res.title}</p>
+                              <p className="text-slate-500 dark:text-slate-400">{res.type}</p>
+                            </div>
+                            {res.url && res.url.startsWith('http') && (
+                              <a
+                                href={res.url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-1 text-[#7C5CFC] dark:text-[#22D3EE] hover:underline shrink-0 whitespace-nowrap"
+                              >
+                                <span>Open</span>
+                                <ExternalLink className="w-3 h-3" />
+                              </a>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
 
                   {/* Start / End Dates */}
                   <div className="flex flex-wrap items-center gap-4 text-xs">

@@ -75,9 +75,38 @@ const QUESTIONS = [
   },
 ];
 
+const INTEREST_CHOICES = [
+  'Software Development',
+  'Artificial Intelligence',
+  'Data Science',
+  'Cybersecurity',
+  'Cloud Computing',
+  'Web Development',
+  'UI/UX Design',
+  'Mobile Applications',
+];
+
 export default function DiscoveryPage() {
   const navigate = useNavigate();
-  const { profile, updateProfile, setRoadmapStages, pushToast } = useCareerData();
+  const {
+    profile,
+    updateProfile,
+    setRoadmapStages,
+    markAssessmentCompleted,
+    pushToast,
+  } = useCareerData();
+
+  // Interactive Profile & Background Assessment inputs
+  const [degree, setDegree] = useState(profile.degree);
+  const [branch, setBranch] = useState(profile.branch);
+  const [academicYear, setAcademicYear] = useState(profile.academicYear);
+  const [experienceLevel, setExperienceLevel] = useState<CareerTrack['difficulty']>(
+    profile.learningPrefs.experienceLevel
+  );
+  const [selectedInterests, setSelectedInterests] = useState<string[]>(profile.careerInterests);
+  const [skillsCsv, setSkillsCsv] = useState(profile.skills.map((s) => s.name).join(', '));
+  const [desiredJobRole, setDesiredJobRole] = useState(profile.careerGoals.desiredJobRole);
+  const [careerGoalSummary, setCareerGoalSummary] = useState(profile.learningPrefs.learningGoals);
 
   const [answers, setAnswers] = useState<Record<string, string>>({
     problemType: QUESTIONS[0].options[0],
@@ -95,6 +124,12 @@ export default function DiscoveryPage() {
     'cloud-engineer',
   ]);
 
+  const toggleInterest = (interest: string) => {
+    setSelectedInterests((prev) =>
+      prev.includes(interest) ? prev.filter((x) => x !== interest) : [...prev, interest]
+    );
+  };
+
   const toggleCompare = (id: string) => {
     setCompareIds((prev) => {
       if (prev.includes(id)) return prev.filter((x) => x !== id);
@@ -103,22 +138,68 @@ export default function DiscoveryPage() {
     });
   };
 
+  const syncAssessmentProfile = async () => {
+    const existingMap = new Map(profile.skills.map((s) => [s.name.toLowerCase(), s]));
+    const parsedSkills = skillsCsv
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .map((name) => {
+        const existing = existingMap.get(name.toLowerCase());
+        if (existing) return existing;
+        const defaultProf = experienceLevel === 'Advanced' ? 75 : experienceLevel === 'Intermediate' ? 60 : 40;
+        return {
+          name,
+          category: 'Technical' as const,
+          proficiency: defaultProf,
+          level: experienceLevel,
+        };
+      });
+
+    await updateProfile({
+      degree: degree.trim() || profile.degree,
+      branch: branch.trim() || profile.branch,
+      academicYear,
+      careerInterests: selectedInterests,
+      skills: parsedSkills.length > 0 ? parsedSkills : profile.skills,
+      careerGoals: {
+        ...profile.careerGoals,
+        desiredJobRole: desiredJobRole.trim() || profile.careerGoals.desiredJobRole,
+      },
+      learningPrefs: {
+        ...profile.learningPrefs,
+        experienceLevel,
+        learningGoals: careerGoalSummary.trim() || profile.learningPrefs.learningGoals,
+      },
+    });
+    return parsedSkills.length > 0 ? parsedSkills : profile.skills;
+  };
+
   const handleAnalyze = async () => {
     setAnalyzing(true);
     setAiError(null);
     try {
+      const latestSkills = await syncAssessmentProfile();
       const res = await callCareerAi<AiDiscoveryResult>('/api/ai/career-discovery', {
         profile: {
           name: profile.fullName,
-          branch: profile.branch,
-          skills: profile.skills,
-          interests: profile.careerInterests,
-          goals: profile.careerGoals,
+          degree,
+          branch,
+          academicYear,
+          experienceLevel,
+          skills: latestSkills,
+          interests: selectedInterests,
+          goals: {
+            ...profile.careerGoals,
+            desiredJobRole,
+            learningGoals: careerGoalSummary,
+          },
         },
         answers,
       });
       setAiResult(res);
-      pushToast({ title: 'AI Career Compatibility Analysis Ready', tone: 'success' });
+      await markAssessmentCompleted();
+      pushToast({ title: 'AI Career Compatibility Analysis Ready (+45 XP)', tone: 'success' });
     } catch (err) {
       setAiError(err instanceof Error ? err.message : 'Unable to run AI discovery.');
     } finally {
@@ -128,6 +209,7 @@ export default function DiscoveryPage() {
 
   const handleGenerateRoadmap = async (careerTitle: string) => {
     setGeneratingRoadmap(careerTitle);
+    let usedAi = false;
     try {
       await updateProfile({ targetCareer: careerTitle });
       try {
@@ -138,13 +220,20 @@ export default function DiscoveryPage() {
             objective: string;
             skills: string[];
             topics: string[];
+            resources?: { title: string; type: string; url?: string }[];
             tasks: string[];
             projectSuggestion: string;
             estimatedDuration: string;
           }[];
         }>('/api/ai/roadmap', {
           targetCareer: careerTitle,
-          profile,
+          profile: {
+            ...profile,
+            degree,
+            branch,
+            academicYear,
+            careerInterests: selectedInterests,
+          },
           dailyHours: profile.learningPrefs.dailyHours,
         });
         if (Array.isArray(res.stages) && res.stages.length > 0) {
@@ -155,7 +244,7 @@ export default function DiscoveryPage() {
             objective: st.objective,
             skills: st.skills ?? [],
             topics: st.topics ?? [],
-            resources: [],
+            resources: Array.isArray(st.resources) ? st.resources : [],
             tasks: (st.tasks ?? ['Practice core fundamentals']).map((t, ti) => ({
               id: `task-${idx}-${ti}`,
               title: t,
@@ -167,7 +256,9 @@ export default function DiscoveryPage() {
             endDate: '2026-12-20',
             status: idx === 0 ? 'In Progress' : 'Upcoming',
           }));
-          await setRoadmapStages(stages);
+          const ok = await setRoadmapStages(stages);
+          if (!ok) return;
+          usedAi = true;
         }
       } catch {
         // Fallback: generate clean roadmap stages from curated track definition
@@ -204,11 +295,17 @@ export default function DiscoveryPage() {
             status: 'Upcoming' as RoadmapStage['status'],
           })),
         ];
-        await setRoadmapStages(fallbackStages);
+        const ok = await setRoadmapStages(fallbackStages);
+        if (!ok) return;
       }
       pushToast({
-        title: `Roadmap generated for ${careerTitle}`,
-        tone: 'success',
+        title: usedAi
+          ? `AI personalized roadmap generated for ${careerTitle}`
+          : `Curated track roadmap loaded for ${careerTitle}`,
+        message: usedAi
+          ? undefined
+          : 'Live AI was unavailable, so a curated blueprint was applied.',
+        tone: usedAi ? 'success' : 'info',
       });
       navigate('/roadmap');
     } finally {
@@ -224,28 +321,153 @@ export default function DiscoveryPage() {
     <div className="space-y-8">
       <div>
         <h1 className="font-display text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">
-          AI Career Discovery & Compatibility Engine
+          AI Career Discovery & Assessment
         </h1>
         <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
-          Answer the interest, aptitude, and work-style assessment to discover compatible paths and compare up to 3 careers side by side.
+          Share your education, interests, skills, experience, and goals to receive Gemini AI career recommendations and compare paths side by side.
         </p>
       </div>
 
-      {/* Assessment Questionnaire */}
+      {/* Interactive Education, Interests, Skills & Goals Assessment */}
       <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E] p-6 space-y-6">
         <div className="flex items-center justify-between gap-4">
           <div className="flex items-center gap-2.5">
             <Compass className="w-5 h-5 text-[#7C5CFC]" />
             <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
-              Career Interest & Aptitude Assessment
+              Comprehensive Career Assessment
             </h2>
           </div>
           <span className="text-xs font-mono text-slate-500 dark:text-slate-400">
-            4 Dimensions
+            Profile + Aptitude
           </span>
         </div>
 
-        <div className="grid md:grid-cols-2 gap-6">
+        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div>
+            <label htmlFor="ass-degree" className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
+              Education Degree
+            </label>
+            <input
+              id="ass-degree"
+              value={degree}
+              onChange={(e) => setDegree(e.target.value)}
+              placeholder="e.g., B.Tech / B.Sc"
+              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#0B1020] border border-slate-200 dark:border-slate-700 text-xs sm:text-sm"
+            />
+          </div>
+          <div>
+            <label htmlFor="ass-branch" className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
+              Branch / Major
+            </label>
+            <input
+              id="ass-branch"
+              value={branch}
+              onChange={(e) => setBranch(e.target.value)}
+              placeholder="e.g., Computer Science"
+              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#0B1020] border border-slate-200 dark:border-slate-700 text-xs sm:text-sm"
+            />
+          </div>
+          <div>
+            <label htmlFor="ass-year" className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
+              Academic Year
+            </label>
+            <select
+              id="ass-year"
+              value={academicYear}
+              onChange={(e) => setAcademicYear(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#0B1020] border border-slate-200 dark:border-slate-700 text-xs sm:text-sm"
+            >
+              <option>1st Year</option>
+              <option>2nd Year</option>
+              <option>3rd Year</option>
+              <option>4th Year</option>
+              <option>Fresh Graduate</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor="ass-exp" className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
+              Experience Level
+            </label>
+            <select
+              id="ass-exp"
+              value={experienceLevel}
+              onChange={(e) => setExperienceLevel(e.target.value as CareerTrack['difficulty'])}
+              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#0B1020] border border-slate-200 dark:border-slate-700 text-xs sm:text-sm"
+            >
+              <option value="Beginner">Beginner (0–1 projects)</option>
+              <option value="Intermediate">Intermediate (2+ projects)</option>
+              <option value="Advanced">Advanced (Internship / Prod)</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            Career Interests (Select all domains that interest you)
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {INTEREST_CHOICES.map((interest) => {
+              const active = selectedInterests.includes(interest);
+              return (
+                <button
+                  key={interest}
+                  type="button"
+                  onClick={() => toggleInterest(interest)}
+                  className={`px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer ${
+                    active
+                      ? 'border-[#7C5CFC] bg-[#7C5CFC]/15 text-[#7C5CFC] dark:text-white'
+                      : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-[#172238]'
+                  }`}
+                >
+                  {interest}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="grid md:grid-cols-2 gap-4">
+          <div>
+            <label htmlFor="ass-skills" className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
+              Current Skills (comma-separated)
+            </label>
+            <input
+              id="ass-skills"
+              value={skillsCsv}
+              onChange={(e) => setSkillsCsv(e.target.value)}
+              placeholder="TypeScript, React, Python, SQL..."
+              className="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-[#0B1020] border border-slate-200 dark:border-slate-700 text-xs sm:text-sm"
+            />
+          </div>
+          <div>
+            <label htmlFor="ass-role" className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
+              Target Job Role & Career Goal
+            </label>
+            <input
+              id="ass-role"
+              value={desiredJobRole}
+              onChange={(e) => setDesiredJobRole(e.target.value)}
+              placeholder="e.g., Full Stack AI Engineer"
+              className="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-[#0B1020] border border-slate-200 dark:border-slate-700 text-xs sm:text-sm"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label htmlFor="ass-goal-desc" className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
+            Short-Term Career Goal (next 6–12 months)
+          </label>
+          <textarea
+            id="ass-goal-desc"
+            rows={2}
+            value={careerGoalSummary}
+            onChange={(e) => setCareerGoalSummary(e.target.value)}
+            placeholder="Describe what internships, roles, or projects you are aiming for..."
+            className="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-[#0B1020] border border-slate-200 dark:border-slate-700 text-xs sm:text-sm"
+          />
+        </div>
+
+        <div className="grid md:grid-cols-2 gap-6 pt-2 border-t border-slate-200 dark:border-slate-800">
           {QUESTIONS.map((q) => (
             <div key={q.id} className="space-y-2.5">
               <p className="text-sm font-medium text-slate-900 dark:text-slate-100">{q.label}</p>
@@ -257,7 +479,7 @@ export default function DiscoveryPage() {
                       key={opt}
                       type="button"
                       onClick={() => setAnswers((prev) => ({ ...prev, [q.id]: opt }))}
-                      className={`w-full text-left px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm transition-colors flex items-center justify-between gap-2 ${
+                      className={`w-full text-left px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm transition-colors flex items-center justify-between gap-2 cursor-pointer ${
                         selected
                           ? 'border-[#7C5CFC] bg-[#7C5CFC]/15 text-slate-900 dark:text-white font-medium'
                           : 'border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-[#172238]'
@@ -281,7 +503,7 @@ export default function DiscoveryPage() {
 
         <div className="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-slate-200 dark:border-slate-800">
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Powered by Gemini AI grounded in your skills ({profile.skills.length} tracked) and assessment answers.
+            Powered by Gemini AI grounded in your education, skills, interests, and career goals.
           </p>
           <button
             type="button"

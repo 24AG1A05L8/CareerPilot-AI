@@ -16,8 +16,9 @@ interface AgentMsg {
 const QUICK_PROMPTS = [
   'What skills should I learn next?',
   'Give me today’s career task.',
+  'Review my resume bullets for ATS',
+  'Prep me for a technical mock interview',
   'Suggest three projects for my level.',
-  'How can I improve my portfolio?',
 ];
 
 export function CareerAgentWidget() {
@@ -31,6 +32,7 @@ export function CareerAgentWidget() {
     interviews,
     learningHours,
     readiness,
+    gamification,
     weakAreas,
   } = useCareerData();
 
@@ -38,6 +40,7 @@ export function CareerAgentWidget() {
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [lastPrompt, setLastPrompt] = useState<string | null>(null);
   const [messages, setMessages] = useState<AgentMsg[]>([
     {
       id: 'welcome',
@@ -47,7 +50,7 @@ export function CareerAgentWidget() {
     },
   ]);
 
-  const sendPrompt = async (promptText: string) => {
+  const sendPrompt = async (promptText: string, isRetry = false) => {
     const trimmed = promptText.trim();
     if (!trimmed || loading) return;
 
@@ -56,14 +59,25 @@ export function CareerAgentWidget() {
       role: 'user',
       text: trimmed,
     };
-    const nextMessages = [...messages, userMsg];
-    setMessages(nextMessages);
+    const nextMessages = isRetry ? messages : [...messages, userMsg];
+    if (!isRetry) {
+      setMessages(nextMessages);
+    }
+    setLastPrompt(trimmed);
     setInput('');
     setError(null);
     setLoading(true);
 
     try {
       const activeResume = resumes[0];
+      const upcomingTasks = roadmapStages
+        .flatMap((st) =>
+          st.tasks
+            .filter((t) => !t.completed)
+            .map((t) => `${st.title}: ${t.title}`)
+        )
+        .slice(0, 5);
+
       const studentContext = {
         name: profile.fullName,
         college: profile.college,
@@ -73,6 +87,14 @@ export function CareerAgentWidget() {
         skills: profile.skills,
         readinessScore: readiness.total,
         readinessFactors: readiness.factors,
+        gamification: {
+          level: gamification.level,
+          levelTitle: gamification.levelTitle,
+          totalXp: gamification.totalXp,
+          unlockedBadges: gamification.badges.filter((b) => b.unlocked).length,
+          completedWeeklyChallenges: gamification.weeklyChallenges.filter((c) => c.completed).length,
+        },
+        upcomingTasks,
         roadmapProgress: roadmapStages.map((s) => ({
           title: s.title,
           status: s.status,
@@ -110,6 +132,7 @@ export function CareerAgentWidget() {
           suggestedModuleLabel: data.suggestedModuleLabel,
         },
       ]);
+      setLastPrompt(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not reach CareerOS AI Agent.');
     } finally {
@@ -208,8 +231,17 @@ export function CareerAgentWidget() {
             )}
 
             {error && (
-              <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-600 dark:text-rose-300">
-                {error}
+              <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-600 dark:text-rose-300 flex items-center justify-between gap-2">
+                <span>{error}</span>
+                {lastPrompt && (
+                  <button
+                    type="button"
+                    onClick={() => sendPrompt(lastPrompt, true)}
+                    className="px-2 py-1 rounded bg-rose-500/20 hover:bg-rose-500/30 font-medium shrink-0 cursor-pointer"
+                  >
+                    Retry
+                  </button>
+                )}
               </div>
             )}
           </div>

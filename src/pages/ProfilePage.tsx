@@ -22,7 +22,7 @@ export default function ProfilePage() {
       pushToast({ title: 'Full name cannot be empty', tone: 'error' });
       return;
     }
-    await updateProfile({
+    const ok = await updateProfile({
       fullName: fullName.trim(),
       college: college.trim(),
       degree: degree.trim(),
@@ -32,7 +32,9 @@ export default function ProfilePage() {
       careerGoals: { ...profile.careerGoals, desiredJobRole: desiredJobRole.trim() },
       learningPrefs: { ...profile.learningPrefs, dailyHours },
     });
-    pushToast({ title: 'Profile settings saved', tone: 'success' });
+    if (ok) {
+      pushToast({ title: 'Profile settings saved', tone: 'success' });
+    }
   };
 
   return (

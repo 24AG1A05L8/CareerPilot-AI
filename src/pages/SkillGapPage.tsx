@@ -9,9 +9,9 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { Info, Loader2, Plus, Sparkles, Trash2 } from 'lucide-react';
+import { BookOpen, ExternalLink, Info, Loader2, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { useCareerData } from '../context/CareerDataContext';
-import { CAREER_TRACKS } from '../data/demoData';
+import { CAREER_TRACKS, LEARNING_RESOURCES } from '../data/demoData';
 import { callCareerAi } from '../lib/aiClient';
 import type { SkillEntry, SkillLevel } from '../types/career';
 import { analyzeSkillGapLocal } from '../utils/careerScoring';
@@ -34,7 +34,7 @@ interface AiSkillGapResponse {
 }
 
 export default function SkillGapPage() {
-  const { profile, updateSkills, pushToast } = useCareerData();
+  const { profile, updateSkills, logLearningActivity, pushToast } = useCareerData();
 
   const [targetCareer, setTargetCareer] = useState(profile.targetCareer);
   const [targetRole, setTargetRole] = useState(profile.careerGoals.desiredJobRole);
@@ -71,6 +71,26 @@ export default function SkillGapPage() {
     [extractedFromJd, profile.skills, targetCareer]
   );
 
+  const matchedResources = useMemo(() => {
+    const gapTerms = [
+      ...gapAnalysis.missingSkills.map((item) => item.skill),
+      ...gapAnalysis.developingSkills.map((item) => item.skill),
+      targetCareer,
+    ].map((t) => t.toLowerCase());
+
+    const scored = LEARNING_RESOURCES.map((res) => {
+      const hay = `${res.title} ${res.category} ${res.description}`.toLowerCase();
+      let score = 0;
+      for (const term of gapTerms) {
+        const tokens = term.split(/[\s/&]+/).filter((w) => w.length > 2);
+        if (tokens.some((tok) => hay.includes(tok))) score += 1;
+      }
+      return { res, score };
+    }).sort((a, b) => b.score - a.score);
+
+    return scored.slice(0, 4).map((x) => x.res);
+  }, [gapAnalysis.developingSkills, gapAnalysis.missingSkills, targetCareer]);
+
   const chartData = useMemo(
     () =>
       gapAnalysis.allItems.map((item) => ({
@@ -89,6 +109,38 @@ export default function SkillGapPage() {
     await updateSkills(next);
   };
 
+  const handleQuickAddGapSkill = async (skillName: string) => {
+    const existing = profile.skills.find(
+      (s) => s.name.toLowerCase() === skillName.toLowerCase()
+    );
+    if (existing) {
+      const boosted = Math.min(100, existing.proficiency + 15);
+      const ok = await updateSkills(
+        profile.skills.map((s) =>
+          s.name.toLowerCase() === skillName.toLowerCase()
+            ? {
+                ...s,
+                proficiency: boosted,
+                level: boosted >= 75 ? 'Advanced' : boosted >= 45 ? 'Intermediate' : 'Beginner',
+              }
+            : s
+        )
+      );
+      if (ok) {
+        pushToast({ title: `Updated ${skillName} to ${boosted}%`, tone: 'success' });
+      }
+      return;
+    }
+
+    const ok = await updateSkills([
+      ...profile.skills,
+      { name: skillName, category: 'Technical', proficiency: 35, level: 'Beginner' },
+    ]);
+    if (ok) {
+      pushToast({ title: `Added ${skillName} at 35%`, tone: 'success' });
+    }
+  };
+
   const handleAddSkill = async () => {
     const trimmed = newSkillName.trim();
     if (!trimmed) return;
@@ -96,19 +148,25 @@ export default function SkillGapPage() {
       pushToast({ title: 'Skill already in your profile', tone: 'info' });
       return;
     }
+    const clampedProf = Math.min(100, Math.max(0, Number(newSkillProf) || 0));
     const level: SkillLevel =
-      newSkillProf >= 75 ? 'Advanced' : newSkillProf >= 45 ? 'Intermediate' : 'Beginner';
+      clampedProf >= 75 ? 'Advanced' : clampedProf >= 45 ? 'Intermediate' : 'Beginner';
     const next: SkillEntry[] = [
       ...profile.skills,
-      { name: trimmed, category: 'Technical', proficiency: newSkillProf, level },
+      { name: trimmed, category: 'Technical', proficiency: clampedProf, level },
     ];
-    await updateSkills(next);
-    setNewSkillName('');
-    pushToast({ title: `Added ${trimmed}`, tone: 'success' });
+    const ok = await updateSkills(next);
+    if (ok) {
+      setNewSkillName('');
+      pushToast({ title: `Added ${trimmed}`, tone: 'success' });
+    }
   };
 
   const handleRemoveSkill = async (name: string) => {
-    await updateSkills(profile.skills.filter((s) => s.name !== name));
+    const ok = await updateSkills(profile.skills.filter((s) => s.name !== name));
+    if (ok) {
+      pushToast({ title: `Removed ${name}`, tone: 'info' });
+    }
   };
 
   const handleRunAiPlan = async () => {
@@ -259,27 +317,38 @@ export default function SkillGapPage() {
                   key={item.skill}
                   className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#172238] px-3 py-2 text-xs"
                 >
-                  <div>
-                    <p className="font-medium text-slate-900 dark:text-white">{item.skill}</p>
+                  <div className="min-w-0">
+                    <p className="font-medium text-slate-900 dark:text-white truncate">{item.skill}</p>
                     <p className="text-slate-500 dark:text-slate-400">
                       {item.priority} priority · {item.estimatedHours}h est.
                     </p>
                   </div>
-                  <div className="text-right font-mono tabular-nums">
-                    <span
-                      className={
-                        item.status === 'Strong'
-                          ? 'text-[#22C55E]'
-                          : item.status === 'Developing'
-                          ? 'text-[#F59E0B]'
-                          : 'text-rose-400'
-                      }
-                    >
-                      {item.status}
-                    </span>
-                    <p className="text-slate-400">
-                      {item.currentProficiency}% / {item.targetProficiency}%
-                    </p>
+                  <div className="flex items-center gap-2.5 shrink-0">
+                    <div className="text-right font-mono tabular-nums">
+                      <span
+                        className={
+                          item.status === 'Strong'
+                            ? 'text-[#22C55E]'
+                            : item.status === 'Developing'
+                            ? 'text-[#F59E0B]'
+                            : 'text-rose-400'
+                        }
+                      >
+                        {item.status}
+                      </span>
+                      <p className="text-slate-400">
+                        {item.currentProficiency}% / {item.targetProficiency}%
+                      </p>
+                    </div>
+                    {item.status !== 'Strong' && (
+                      <button
+                        type="button"
+                        onClick={() => handleQuickAddGapSkill(item.skill)}
+                        className="px-2 py-1 rounded-md border border-[#7C5CFC]/40 text-[#7C5CFC] dark:text-[#22D3EE] hover:bg-[#7C5CFC]/10 font-medium whitespace-nowrap cursor-pointer"
+                      >
+                        {item.currentProficiency === 0 ? '+ Add' : '+15%'}
+                      </button>
+                    )}
                   </div>
                 </div>
               ))}
@@ -384,6 +453,63 @@ export default function SkillGapPage() {
                 onChange={(e) => handleSkillProfChange(s.name, Number(e.target.value))}
                 className="w-full accent-[#7C5CFC]"
               />
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Recommended Next Resources matched to current Skill Gaps */}
+      <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E] p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <BookOpen className="w-4 h-4 text-[#22D3EE]" />
+            <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+              Recommended Next Resources
+            </h2>
+          </div>
+          <span className="text-xs text-slate-500 dark:text-slate-400">
+            Matched to your Missing & Developing skills for {targetCareer}
+          </span>
+        </div>
+
+        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {matchedResources.map((res) => (
+            <div
+              key={res.id}
+              className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#172238] p-4 flex flex-col justify-between gap-3 text-xs"
+            >
+              <div className="space-y-1.5">
+                <p className="text-[11px] font-mono text-[#22D3EE]">
+                  {res.format} · {res.duration}
+                </p>
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-white leading-snug">
+                  {res.title}
+                </h3>
+                <p className="text-slate-500 dark:text-slate-400 line-clamp-2">{res.description}</p>
+              </div>
+              <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-200 dark:border-slate-700/70">
+                <a
+                  href={res.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 text-[#7C5CFC] dark:text-[#22D3EE] font-medium hover:underline"
+                >
+                  <span>Open</span>
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const ok = await logLearningActivity(0.5, `Studied "${res.title}"`);
+                    if (ok) {
+                      pushToast({ title: 'Logged +0.5h study session', tone: 'success' });
+                    }
+                  }}
+                  className="px-2 py-1 rounded-md border border-slate-200 dark:border-slate-700 hover:border-[#7C5CFC] text-slate-700 dark:text-slate-200 cursor-pointer"
+                >
+                  Log +0.5h
+                </button>
+              </div>
             </div>
           ))}
         </div>

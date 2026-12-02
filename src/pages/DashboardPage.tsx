@@ -15,9 +15,11 @@ import {
   ArrowRight,
   CalendarClock,
   CheckCircle2,
+  Circle,
   Flame,
   FolderGit2,
   SlidersHorizontal,
+  Trophy,
 } from 'lucide-react';
 import { useCareerData } from '../context/CareerDataContext';
 import { matchOpportunities } from '../utils/careerScoring';
@@ -56,7 +58,9 @@ export default function DashboardPage() {
     recentActivity,
     dailyChallengeCompleted,
     completeDailyChallenge,
+    toggleRoadmapTask,
     readiness,
+    gamification,
   } = useCareerData();
 
   const totalTasks = roadmapStages.reduce((sum, s) => sum + s.tasks.length, 0);
@@ -66,9 +70,31 @@ export default function DashboardPage() {
   );
   const roadmapPct = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
   const completedSkillsCount = profile.skills.filter((s) => s.proficiency >= 60).length;
+  const completedProjectsCount = projects.filter((p) => p.status === 'Completed').length;
+  const inProgressProjectsCount = projects.filter((p) => p.status === 'In Progress').length;
   const upcomingDeadlinesCount = applications.filter(
     (a) => a.status !== 'Rejected' && a.status !== 'Selected'
   ).length;
+
+  const upcomingTasks = useMemo(() => {
+    const items: { stageId: string; stageTitle: string; taskId: string; title: string; dueDate?: string }[] = [];
+    for (const stage of roadmapStages) {
+      for (const task of stage.tasks) {
+        if (!task.completed) {
+          items.push({
+            stageId: stage.id,
+            stageTitle: stage.title,
+            taskId: task.id,
+            title: task.title,
+            dueDate: task.dueDate || stage.endDate,
+          });
+        }
+      }
+    }
+    return items
+      .sort((a, b) => (a.dueDate || '9999-12-31').localeCompare(b.dueDate || '9999-12-31'))
+      .slice(0, 5);
+  }, [roadmapStages]);
 
   const matchedOpps = useMemo(
     () => matchOpportunities(opportunities, profile).slice(0, 3),
@@ -352,40 +378,120 @@ export default function DashboardPage() {
         </section>
       </div>
 
-      {/* Recommended Actions, Opportunities, Recent Activity & Daily Challenge */}
+      {/* Upcoming Tasks, Gamification & Projects Progress */}
       <div className="grid lg:grid-cols-12 gap-6">
         <section className="lg:col-span-4 min-w-0 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E] p-6 space-y-4">
-          <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-            Recommended Actions
-          </h2>
-          <div className="space-y-2.5 text-sm">
-            {[
-              { title: 'Close Docker & SQL Gaps', to: '/skill-gap', note: 'Skill Gap Analyzer' },
-              { title: 'Document LedgerFlow README', to: '/projects', note: 'Project Builder' },
-              { title: 'Run Resume Check vs Internship JD', to: '/resume', note: 'Resume Studio' },
-              { title: 'Complete Technical Mock Interview', to: '/interview', note: 'Interview Prep' },
-            ].map((act) => (
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+                Upcoming Tasks
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Check off roadmap tasks directly to advance XP
+              </p>
+            </div>
+            <Link to="/roadmap" className="text-xs text-[#7C5CFC] dark:text-[#22D3EE] hover:underline whitespace-nowrap">
+              Full Plan →
+            </Link>
+          </div>
+          {upcomingTasks.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 p-5 text-center text-xs text-slate-500 dark:text-slate-400">
+              All roadmap tasks complete! Add new milestones in your Career Roadmap.
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {upcomingTasks.map((t) => (
+                <button
+                  key={t.taskId}
+                  type="button"
+                  onClick={() => toggleRoadmapTask(t.stageId, t.taskId)}
+                  className="w-full flex items-start justify-between gap-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#172238] px-3.5 py-2.5 text-left hover:border-[#7C5CFC]/50 transition-colors cursor-pointer"
+                >
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <Circle className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
+                    <div className="min-w-0">
+                      <p className="text-xs font-medium text-slate-900 dark:text-white line-clamp-1">
+                        {t.title}
+                      </p>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                        {t.stageTitle}
+                      </p>
+                    </div>
+                  </div>
+                  {t.dueDate && (
+                    <span className="font-mono text-[11px] text-slate-400 shrink-0 tabular-nums">
+                      {t.dueDate}
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section className="lg:col-span-4 min-w-0 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E] p-6 space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Trophy className="w-4 h-4 text-[#7C5CFC]" />
+              <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+                XP & Weekly Challenges
+              </h2>
+            </div>
+            <Link to="/achievements" className="text-xs text-[#7C5CFC] dark:text-[#22D3EE] hover:underline whitespace-nowrap">
+              View Badges →
+            </Link>
+          </div>
+
+          <div className="rounded-xl bg-slate-50 dark:bg-[#172238] border border-slate-200 dark:border-slate-800 p-4 space-y-2">
+            <div className="flex items-baseline justify-between">
+              <span className="text-xs font-semibold text-slate-900 dark:text-white">
+                Lv.{gamification.level} · {gamification.levelTitle}
+              </span>
+              <span className="font-mono text-xs font-bold text-[#22D3EE] tabular-nums">
+                {gamification.totalXp} XP
+              </span>
+            </div>
+            <div className="h-2 rounded-full bg-slate-200 dark:bg-[#0B1020] overflow-hidden">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-[#7C5CFC] to-[#22D3EE]"
+                style={{ width: `${gamification.levelProgressPct}%` }}
+              />
+            </div>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              {gamification.unlockedBadgesCount}/{gamification.badges.length} badges unlocked · {gamification.xpIntoLevel}/{gamification.xpForNextLevel} XP to next rank
+            </p>
+          </div>
+
+          <div className="space-y-2">
+            {gamification.weeklyChallenges.slice(0, 2).map((ch) => (
               <Link
-                key={act.title}
-                to={act.to}
-                className="flex items-center justify-between rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#172238] px-4 py-3 hover:border-[#7C5CFC] transition-colors"
+                key={ch.id}
+                to={ch.route}
+                className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#172238] px-3.5 py-2.5 text-xs hover:border-[#7C5CFC]/50"
               >
-                <div>
-                  <p className="font-medium text-slate-900 dark:text-white">{act.title}</p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">{act.note}</p>
+                <div className="min-w-0">
+                  <p className="font-medium text-slate-900 dark:text-white truncate">{ch.title}</p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{ch.description}</p>
                 </div>
-                <ArrowRight className="w-4 h-4 text-slate-400 shrink-0" />
+                <span className={`font-mono shrink-0 ${ch.completed ? 'text-[#22C55E]' : 'text-[#22D3EE]'}`}>
+                  {ch.current}/{ch.target}
+                </span>
               </Link>
             ))}
           </div>
         </section>
 
         <section className="lg:col-span-4 min-w-0 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E] p-6 space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-              Matched Opportunities
-            </h2>
-            <Link to="/opportunities" className="text-xs text-[#7C5CFC] dark:text-[#22D3EE] hover:underline">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+                Matched Opportunities
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Projects: {completedProjectsCount} completed · {inProgressProjectsCount} in progress
+              </p>
+            </div>
+            <Link to="/opportunities" className="text-xs text-[#7C5CFC] dark:text-[#22D3EE] hover:underline whitespace-nowrap">
               Explore All →
             </Link>
           </div>
@@ -405,59 +511,86 @@ export default function DashboardPage() {
                   </span>
                 </div>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                  {opportunity.organization} · {opportunity.workMode} · Due {opportunity.deadline}
+                  {opportunity.organization} · {opportunity.sourceType === 'verified' ? 'Verified Portal' : 'Demo Sample'} · Due {opportunity.deadline}
                 </p>
               </Link>
             ))}
           </div>
         </section>
+      </div>
 
-        <section className="lg:col-span-4 min-w-0 space-y-6">
-          {/* Daily Challenge */}
-          <div className="rounded-2xl border border-[#7C5CFC]/30 bg-gradient-to-br from-[#7C5CFC]/10 to-[#22D3EE]/5 p-5 space-y-3">
+      {/* Recommended Actions, Daily Challenge & Recent Activity */}
+      <div className="grid lg:grid-cols-12 gap-6">
+        <section className="lg:col-span-4 min-w-0 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E] p-6 space-y-4">
+          <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+            Recommended Actions
+          </h2>
+          <div className="space-y-2.5 text-sm">
+            {[
+              { title: 'Close Docker & SQL Gaps', to: '/skill-gap', note: 'Skill Gap Analyzer' },
+              { title: 'Ship & Document Active Projects', to: '/projects', note: `${completedProjectsCount} Completed · ${projects.length} Total` },
+              { title: 'Run Resume Check vs Internship JD', to: '/resume', note: 'Resume Studio' },
+              { title: 'Complete Technical Mock Interview', to: '/interview', note: 'Interview Prep' },
+            ].map((act) => (
+              <Link
+                key={act.title}
+                to={act.to}
+                className="flex items-center justify-between rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#172238] px-4 py-3 hover:border-[#7C5CFC] transition-colors"
+              >
+                <div>
+                  <p className="font-medium text-slate-900 dark:text-white">{act.title}</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">{act.note}</p>
+                </div>
+                <ArrowRight className="w-4 h-4 text-slate-400 shrink-0" />
+              </Link>
+            ))}
+          </div>
+        </section>
+
+        <section className="lg:col-span-4 min-w-0 rounded-2xl border border-[#7C5CFC]/30 bg-gradient-to-br from-[#7C5CFC]/10 to-[#22D3EE]/5 p-6 flex flex-col justify-between space-y-4">
+          <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+              <h2 className="text-base font-semibold text-slate-900 dark:text-white">
                 Personalized Daily Challenge
               </h2>
               <CalendarClock className="w-4 h-4 text-[#7C5CFC] dark:text-[#22D3EE]" />
             </div>
             <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-              Write 2 SQL indexing benchmarks or complete 1 AI practice quiz on {profile.targetCareer} system design.
+              Write 2 SQL indexing benchmarks or complete 1 AI practice quiz on {profile.targetCareer} system design (+40 XP & +1d streak).
             </p>
-            <button
-              type="button"
-              disabled={dailyChallengeCompleted}
-              onClick={completeDailyChallenge}
-              className={`w-full py-2 px-3 rounded-xl text-xs font-medium flex items-center justify-center gap-2 transition-colors ${
-                dailyChallengeCompleted
-                  ? 'bg-[#22C55E]/15 text-[#22C55E] border border-[#22C55E]/30'
-                  : 'bg-[#7C5CFC] text-white hover:bg-[#6A48F5] cursor-pointer'
-              }`}
-            >
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>
-                {dailyChallengeCompleted ? 'Daily Challenge Completed (+0.5h logged)' : 'Mark Today’s Challenge Complete'}
-              </span>
-            </button>
           </div>
+          <button
+            type="button"
+            disabled={dailyChallengeCompleted}
+            onClick={completeDailyChallenge}
+            className={`w-full py-2.5 px-3 rounded-xl text-xs font-medium flex items-center justify-center gap-2 transition-colors ${
+              dailyChallengeCompleted
+                ? 'bg-[#22C55E]/15 text-[#22C55E] border border-[#22C55E]/30'
+                : 'bg-[#7C5CFC] text-white hover:bg-[#6A48F5] cursor-pointer'
+            }`}
+          >
+            <CheckCircle2 className="w-3.5 h-3.5" />
+            <span>
+              {dailyChallengeCompleted ? 'Daily Challenge Completed (+0.5h logged)' : 'Mark Today’s Challenge Complete'}
+            </span>
+          </button>
+        </section>
 
-          {/* Recent Activity */}
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E] p-5 space-y-3">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-                Recent Activity
-              </h2>
-              <FolderGit2 className="w-4 h-4 text-slate-400" />
-            </div>
-            <ul className="space-y-2.5">
-              {recentActivity.slice(0, 4).map((ev) => (
-                <li key={ev.id} className="text-xs border-b border-slate-100 dark:border-slate-800/80 pb-2 last:border-0 last:pb-0">
-                  <p className="text-slate-800 dark:text-slate-200">{ev.label}</p>
-                  <p className="text-slate-400 mt-0.5">{ev.module} · {ev.timestamp}</p>
-                </li>
-              ))}
-            </ul>
+        <section className="lg:col-span-4 min-w-0 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E] p-6 space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+              Recent Activity
+            </h2>
+            <FolderGit2 className="w-4 h-4 text-slate-400" />
           </div>
+          <ul className="space-y-2.5">
+            {recentActivity.slice(0, 4).map((ev) => (
+              <li key={ev.id} className="text-xs border-b border-slate-100 dark:border-slate-800/80 pb-2 last:border-0 last:pb-0">
+                <p className="text-slate-800 dark:text-slate-200">{ev.label}</p>
+                <p className="text-slate-400 mt-0.5">{ev.module} · {ev.timestamp}</p>
+              </li>
+            ))}
+          </ul>
         </section>
       </div>
     </div>

@@ -133,7 +133,10 @@ export default function OnboardingPage() {
     };
 
     try {
-      await updateProfile(updatedProfilePatch);
+      const profileOk = await updateProfile(updatedProfilePatch);
+      if (!profileOk) {
+        return;
+      }
 
       // Generate initial Gemini personalized roadmap (gracefully keep existing if offline/key missing)
       try {
@@ -144,6 +147,7 @@ export default function OnboardingPage() {
             objective: string;
             skills: string[];
             topics: string[];
+            resources?: { title: string; type: string; url?: string }[];
             tasks: string[];
             projectSuggestion: string;
             estimatedDuration: string;
@@ -162,7 +166,11 @@ export default function OnboardingPage() {
             objective: st.objective,
             skills: st.skills ?? [],
             topics: st.topics ?? [],
-            resources: [],
+            resources: Array.isArray(st.resources)
+              ? st.resources
+                  .filter((r) => r && r.title)
+                  .map((r) => ({ title: r.title, type: r.type || 'Guide', url: r.url }))
+              : [],
             tasks: (st.tasks ?? ['Complete core practice exercises']).map((t, ti) => ({
               id: `ai-task-${idx}-${ti}`,
               title: t,

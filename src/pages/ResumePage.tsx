@@ -1,12 +1,14 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   FileText,
+  FolderGit2,
   Info,
   Loader2,
   Plus,
   Printer,
   Save,
   Sparkles,
+  Trash2,
   Upload,
 } from 'lucide-react';
 import { useCareerData } from '../context/CareerDataContext';
@@ -26,7 +28,14 @@ interface AiResumeAnalysis {
 }
 
 export default function ResumePage() {
-  const { resumes, activeResumeId, setActiveResumeId, saveResume, pushToast } = useCareerData();
+  const {
+    resumes,
+    projects: portfolioProjects,
+    activeResumeId,
+    setActiveResumeId,
+    saveResume,
+    pushToast,
+  } = useCareerData();
 
   const currentResume = resumes.find((r) => r.id === activeResumeId) ?? resumes[0];
   const [draft, setDraft] = useState<ResumeData>(currentResume);
@@ -36,6 +45,13 @@ export default function ResumePage() {
   const [analyzing, setAnalyzing] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
   const [aiAnalysis, setAiAnalysis] = useState<AiResumeAnalysis | null>(null);
+
+  useEffect(() => {
+    const matched = resumes.find((r) => r.id === activeResumeId) ?? resumes[0];
+    if (matched && matched.id !== draft.id) {
+      setDraft(matched);
+    }
+  }, [activeResumeId, draft.id, resumes]);
 
   const localEval = useMemo(
     () => evaluateResumeLocal(draft, jobDescription),
@@ -55,14 +71,39 @@ export default function ResumePage() {
       title: `${draft.title.split('(')[0].trim()} (v${resumes.length + 1})`,
       updatedAt: new Date().toISOString().slice(0, 10),
     };
-    setDraft(newVer);
-    await saveResume(newVer);
-    pushToast({ title: 'Created new resume version', tone: 'success' });
+    const ok = await saveResume(newVer);
+    if (ok) {
+      setDraft(newVer);
+      setActiveResumeId(newVer.id);
+      pushToast({ title: 'Created new resume version', tone: 'success' });
+    }
   };
 
   const handleSave = async () => {
-    await saveResume({ ...draft, updatedAt: new Date().toISOString().slice(0, 10) });
-    pushToast({ title: 'Resume saved', tone: 'success' });
+    const ok = await saveResume({ ...draft, updatedAt: new Date().toISOString().slice(0, 10) });
+    if (ok) {
+      pushToast({ title: 'Resume saved', tone: 'success' });
+    }
+  };
+
+  const handleImportPortfolioProjects = () => {
+    const existingNames = new Set(draft.projects.map((p) => p.name.trim().toLowerCase()));
+    const incoming = portfolioProjects
+      .filter((p) => !existingNames.has(p.title.trim().toLowerCase()))
+      .map((p) => ({
+        name: p.title,
+        tech: p.techStack.join(', '),
+        bullets: [p.description],
+      }));
+    if (incoming.length === 0) {
+      pushToast({ title: 'All portfolio projects are already on this resume', tone: 'info' });
+      return;
+    }
+    setDraft((prev) => ({
+      ...prev,
+      projects: [...prev.projects, ...incoming],
+    }));
+    pushToast({ title: `Imported ${incoming.length} portfolio project(s)`, tone: 'success' });
   };
 
   const handlePdfUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -291,6 +332,228 @@ export default function ResumePage() {
                 }
                 className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#0B1020] border border-slate-200 dark:border-slate-700 text-xs"
               />
+            </div>
+          </div>
+
+          {/* Projects & Experience Bullet Editor */}
+          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E] p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+                Projects & Experience Bullets
+              </h2>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleImportPortfolioProjects}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium hover:bg-slate-50 dark:hover:bg-[#172238] cursor-pointer"
+                >
+                  <FolderGit2 className="w-3.5 h-3.5 text-[#22D3EE]" />
+                  <span>Import from Portfolio</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      projects: [
+                        ...prev.projects,
+                        { name: 'New Project', tech: 'TypeScript, React', bullets: ['Built key feature...'] },
+                      ],
+                    }))
+                  }
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#7C5CFC]/15 text-[#7C5CFC] dark:text-[#22D3EE] text-xs font-medium hover:bg-[#7C5CFC]/25 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add Project</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              {draft.projects.map((proj, idx) => (
+                <div
+                  key={`res-proj-${idx}`}
+                  className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#172238] p-3.5 space-y-2.5 text-xs"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[11px] text-slate-400">PROJECT 0{idx + 1}</span>
+                    <button
+                      type="button"
+                      aria-label={`Remove resume project ${proj.name}`}
+                      onClick={() =>
+                        setDraft((prev) => ({
+                          ...prev,
+                          projects: prev.projects.filter((_, i) => i !== idx),
+                        }))
+                      }
+                      className="text-slate-400 hover:text-rose-500 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <div className="grid sm:grid-cols-2 gap-2">
+                    <input
+                      aria-label={`Project ${idx + 1} name`}
+                      value={proj.name}
+                      onChange={(e) =>
+                        setDraft((prev) => ({
+                          ...prev,
+                          projects: prev.projects.map((p, i) =>
+                            i === idx ? { ...p, name: e.target.value } : p
+                          ),
+                        }))
+                      }
+                      placeholder="Project name"
+                      className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#0B1020] border border-slate-200 dark:border-slate-700"
+                    />
+                    <input
+                      aria-label={`Project ${idx + 1} tech stack`}
+                      value={proj.tech}
+                      onChange={(e) =>
+                        setDraft((prev) => ({
+                          ...prev,
+                          projects: prev.projects.map((p, i) =>
+                            i === idx ? { ...p, tech: e.target.value } : p
+                          ),
+                        }))
+                      }
+                      placeholder="React, Node.js, PostgreSQL"
+                      className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#0B1020] border border-slate-200 dark:border-slate-700"
+                    />
+                  </div>
+                  <textarea
+                    rows={2}
+                    aria-label={`Project ${idx + 1} bullets (one per line)`}
+                    value={proj.bullets.join('\n')}
+                    onChange={(e) =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        projects: prev.projects.map((p, i) =>
+                          i === idx
+                            ? {
+                                ...p,
+                                bullets: e.target.value.split('\n').filter((line) => line.trim().length > 0),
+                              }
+                            : p
+                        ),
+                      }))
+                    }
+                    placeholder="One bullet per line..."
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#0B1020] border border-slate-200 dark:border-slate-700"
+                  />
+                </div>
+              ))}
+            </div>
+
+            <div className="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Experience & Leadership Entries
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      experience: [
+                        ...prev.experience,
+                        { role: 'Role Title', organization: 'Organization', period: '2026', bullets: ['Led technical deliverable...'] },
+                      ],
+                    }))
+                  }
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium hover:bg-slate-50 dark:hover:bg-[#172238] cursor-pointer"
+                >
+                  <Plus className="w-3 h-3" />
+                  <span>Add Experience</span>
+                </button>
+              </div>
+              {draft.experience.map((ex, idx) => (
+                <div
+                  key={`res-exp-${idx}`}
+                  className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#172238] p-3.5 space-y-2 text-xs"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[11px] text-slate-400">EXPERIENCE 0{idx + 1}</span>
+                    <button
+                      type="button"
+                      aria-label={`Remove resume experience ${ex.role}`}
+                      onClick={() =>
+                        setDraft((prev) => ({
+                          ...prev,
+                          experience: prev.experience.filter((_, i) => i !== idx),
+                        }))
+                      }
+                      className="text-slate-400 hover:text-rose-500 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <div className="grid sm:grid-cols-3 gap-2">
+                    <input
+                      aria-label={`Experience ${idx + 1} role`}
+                      value={ex.role}
+                      onChange={(e) =>
+                        setDraft((prev) => ({
+                          ...prev,
+                          experience: prev.experience.map((item, i) =>
+                            i === idx ? { ...item, role: e.target.value } : item
+                          ),
+                        }))
+                      }
+                      placeholder="Role"
+                      className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#0B1020] border border-slate-200 dark:border-slate-700"
+                    />
+                    <input
+                      aria-label={`Experience ${idx + 1} organization`}
+                      value={ex.organization}
+                      onChange={(e) =>
+                        setDraft((prev) => ({
+                          ...prev,
+                          experience: prev.experience.map((item, i) =>
+                            i === idx ? { ...item, organization: e.target.value } : item
+                          ),
+                        }))
+                      }
+                      placeholder="Organization"
+                      className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#0B1020] border border-slate-200 dark:border-slate-700"
+                    />
+                    <input
+                      aria-label={`Experience ${idx + 1} period`}
+                      value={ex.period}
+                      onChange={(e) =>
+                        setDraft((prev) => ({
+                          ...prev,
+                          experience: prev.experience.map((item, i) =>
+                            i === idx ? { ...item, period: e.target.value } : item
+                          ),
+                        }))
+                      }
+                      placeholder="May – Aug 2026"
+                      className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#0B1020] border border-slate-200 dark:border-slate-700"
+                    />
+                  </div>
+                  <textarea
+                    rows={2}
+                    aria-label={`Experience ${idx + 1} bullets (one per line)`}
+                    value={ex.bullets.join('\n')}
+                    onChange={(e) =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        experience: prev.experience.map((item, i) =>
+                          i === idx
+                            ? {
+                                ...item,
+                                bullets: e.target.value.split('\n').filter((line) => line.trim().length > 0),
+                              }
+                            : item
+                        ),
+                      }))
+                    }
+                    placeholder="One achievement bullet per line..."
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#0B1020] border border-slate-200 dark:border-slate-700"
+                  />
+                </div>
+              ))}
             </div>
           </div>
 

@@ -15,6 +15,14 @@ export default function PortfolioPage() {
   const [draftSlug, setDraftSlug] = useState(portfolioConfig.slug);
   const [headline, setHeadline] = useState(portfolioConfig.headline);
   const [bio, setBio] = useState(portfolioConfig.bio);
+  const [githubUrl, setGithubUrl] = useState(portfolioConfig.githubUrl);
+  const [linkedinUrl, setLinkedinUrl] = useState(portfolioConfig.linkedinUrl);
+  const [achievementsText, setAchievementsText] = useState(
+    portfolioConfig.achievements.join('\n')
+  );
+  const [certificationsText, setCertificationsText] = useState(
+    portfolioConfig.certifications.join('\n')
+  );
   const [showContact, setShowContact] = useState(portfolioConfig.showContact);
   const [showEducation, setShowEducation] = useState(portfolioConfig.showEducation);
   const [isPublished, setIsPublished] = useState(portfolioConfig.isPublished);
@@ -23,31 +31,72 @@ export default function PortfolioPage() {
   const [externalData, setExternalData] = useState<Record<string, unknown> | null>(null);
 
   useEffect(() => {
+    setDraftSlug(portfolioConfig.slug);
+    setHeadline(portfolioConfig.headline);
+    setBio(portfolioConfig.bio);
+    setGithubUrl(portfolioConfig.githubUrl);
+    setLinkedinUrl(portfolioConfig.linkedinUrl);
+    setAchievementsText(portfolioConfig.achievements.join('\n'));
+    setCertificationsText(portfolioConfig.certifications.join('\n'));
+    setShowContact(portfolioConfig.showContact);
+    setShowEducation(portfolioConfig.showEducation);
+    setIsPublished(portfolioConfig.isPublished);
+  }, [portfolioConfig]);
+
+  useEffect(() => {
     if (!slug || slug === portfolioConfig.slug) {
       setExternalData(null);
       return;
     }
     getDoc(doc(db, 'portfolios', slug))
       .then((snap) => {
-        if (snap.exists() && snap.data().isPublished) {
-          setExternalData(snap.data());
+        if (!snap.exists()) {
+          setExternalData(null);
+          return;
+        }
+        const raw = snap.data() as Record<string, unknown>;
+        const vis =
+          typeof raw.visibility === 'object' && raw.visibility !== null
+            ? (raw.visibility as Record<string, unknown>)
+            : null;
+        const published = vis ? Boolean(vis.isPublished) : Boolean(raw.isPublished);
+        if (published) {
+          setExternalData(raw);
+        } else {
+          setExternalData(null);
         }
       })
       .catch(() => setExternalData(null));
   }, [portfolioConfig.slug, slug]);
 
   const handleSaveConfig = async () => {
-    const cleanSlug = draftSlug.trim().toLowerCase().replace(/[^a-z0-9-_]/g, '-') || 'student-portfolio';
-    await updatePortfolioConfig({
+    const cleanSlug =
+      draftSlug.trim().toLowerCase().replace(/[^a-z0-9-_]/g, '-') || 'student-portfolio';
+    const achievements = achievementsText
+      .split('\n')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const certifications = certificationsText
+      .split('\n')
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    const ok = await updatePortfolioConfig({
       slug: cleanSlug,
       headline: headline.trim(),
       bio: bio.trim(),
+      githubUrl: githubUrl.trim(),
+      linkedinUrl: linkedinUrl.trim(),
+      achievements,
+      certifications,
       showContact,
       showEducation,
       isPublished,
     });
-    setEditing(false);
-    pushToast({ title: 'Public portfolio settings saved', tone: 'success' });
+    if (ok) {
+      setEditing(false);
+      pushToast({ title: 'Public portfolio settings saved', tone: 'success' });
+    }
   };
 
   const handleCopyUrl = () => {
@@ -57,11 +106,49 @@ export default function PortfolioPage() {
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const displayName = (externalData?.displayName as string) || profile.fullName;
+  const extVis =
+    externalData && typeof externalData.visibility === 'object' && externalData.visibility !== null
+      ? (externalData.visibility as Record<string, unknown>)
+      : null;
+
+  const displayName =
+    (externalData?.fullName as string) ||
+    (externalData?.displayName as string) ||
+    profile.fullName;
   const displayHeadline = (externalData?.headline as string) || portfolioConfig.headline;
   const displayBio = (externalData?.bio as string) || portfolioConfig.bio;
   const displaySkills =
     (externalData?.skills as string[]) || profile.skills.map((s) => s.name);
+  const displayGithub = (externalData?.githubUrl as string) ?? portfolioConfig.githubUrl;
+  const displayLinkedin = (externalData?.linkedinUrl as string) ?? portfolioConfig.linkedinUrl;
+  const displayShowContact =
+    extVis && typeof extVis.showContact === 'boolean'
+      ? extVis.showContact
+      : portfolioConfig.showContact;
+  const displayShowEducation =
+    extVis && typeof extVis.showEducation === 'boolean'
+      ? extVis.showEducation
+      : portfolioConfig.showEducation;
+  const displayEducationLine =
+    (externalData?.education as string) ||
+    `${profile.degree} · ${profile.branch} · ${profile.college} (${profile.graduationYear})`;
+  const displayContactEmail = (externalData?.contactEmail as string) || profile.email;
+  const displayAchievements =
+    (externalData?.achievements as string[]) || portfolioConfig.achievements;
+  const displayCertifications =
+    (externalData?.certifications as string[]) || portfolioConfig.certifications;
+  const displayProjects = externalData
+    ? ((externalData.projects as {
+        id: string;
+        title: string;
+        category: string;
+        status: string;
+        description: string;
+        techStack: string[];
+        liveUrl?: string;
+        imageUrl?: string;
+      }[]) ?? [])
+    : projects;
 
   return (
     <div className="max-w-5xl mx-auto space-y-6">
@@ -102,7 +189,7 @@ export default function PortfolioPage() {
       {editing && (
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E] p-6 space-y-4">
           <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-            Portfolio Visibility & URL Settings
+            Portfolio Visibility, Links & Highlights
           </h2>
           <div className="grid sm:grid-cols-2 gap-4">
             <div>
@@ -127,7 +214,32 @@ export default function PortfolioPage() {
                 className="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-[#0B1020] border border-slate-200 dark:border-slate-700 text-sm"
               />
             </div>
+            <div>
+              <label htmlFor="port-github" className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
+                GitHub Profile URL
+              </label>
+              <input
+                id="port-github"
+                value={githubUrl}
+                onChange={(e) => setGithubUrl(e.target.value)}
+                placeholder="https://github.com/username"
+                className="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-[#0B1020] border border-slate-200 dark:border-slate-700 text-sm"
+              />
+            </div>
+            <div>
+              <label htmlFor="port-linkedin" className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
+                LinkedIn Profile URL
+              </label>
+              <input
+                id="port-linkedin"
+                value={linkedinUrl}
+                onChange={(e) => setLinkedinUrl(e.target.value)}
+                placeholder="https://linkedin.com/in/username"
+                className="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-[#0B1020] border border-slate-200 dark:border-slate-700 text-sm"
+              />
+            </div>
           </div>
+
           <div>
             <label htmlFor="port-bio" className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
               Introduction Bio
@@ -140,6 +252,34 @@ export default function PortfolioPage() {
               className="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-[#0B1020] border border-slate-200 dark:border-slate-700 text-sm"
             />
           </div>
+
+          <div className="grid sm:grid-cols-2 gap-4">
+            <div>
+              <label htmlFor="port-ach" className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
+                Achievements (one per line)
+              </label>
+              <textarea
+                id="port-ach"
+                rows={3}
+                value={achievementsText}
+                onChange={(e) => setAchievementsText(e.target.value)}
+                className="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-[#0B1020] border border-slate-200 dark:border-slate-700 text-xs"
+              />
+            </div>
+            <div>
+              <label htmlFor="port-certs" className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
+                Certifications (one per line)
+              </label>
+              <textarea
+                id="port-certs"
+                rows={3}
+                value={certificationsText}
+                onChange={(e) => setCertificationsText(e.target.value)}
+                className="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-[#0B1020] border border-slate-200 dark:border-slate-700 text-xs"
+              />
+            </div>
+          </div>
+
           <div className="flex flex-wrap gap-6 text-xs text-slate-700 dark:text-slate-300">
             <label className="flex items-center gap-2 cursor-pointer">
               <input type="checkbox" checked={isPublished} onChange={(e) => setIsPublished(e.target.checked)} />
@@ -157,7 +297,7 @@ export default function PortfolioPage() {
           <button
             type="button"
             onClick={handleSaveConfig}
-            className="px-5 py-2 rounded-xl bg-[#7C5CFC] text-white text-sm font-medium hover:bg-[#6A48F5]"
+            className="px-5 py-2 rounded-xl bg-[#7C5CFC] text-white text-sm font-medium hover:bg-[#6A48F5] cursor-pointer"
           >
             Save Portfolio
           </button>
@@ -179,18 +319,18 @@ export default function PortfolioPage() {
                 {displayName}
               </h1>
               <p className="text-sm text-[#7C5CFC] dark:text-[#22D3EE] mt-1">{displayHeadline}</p>
-              {portfolioConfig.showEducation && (
+              {displayShowEducation && displayEducationLine && (
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                  {profile.degree} · {profile.branch} · {profile.college} ({profile.graduationYear})
+                  {displayEducationLine}
                 </p>
               )}
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-3 text-xs">
-            {portfolioConfig.githubUrl && (
+            {displayGithub && (
               <a
-                href={portfolioConfig.githubUrl}
+                href={displayGithub}
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-[#22D3EE]"
@@ -199,9 +339,9 @@ export default function PortfolioPage() {
                 <span>GitHub</span>
               </a>
             )}
-            {portfolioConfig.linkedinUrl && (
+            {displayLinkedin && (
               <a
-                href={portfolioConfig.linkedinUrl}
+                href={displayLinkedin}
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-[#22D3EE]"
@@ -210,9 +350,9 @@ export default function PortfolioPage() {
                 <span>LinkedIn</span>
               </a>
             )}
-            {portfolioConfig.showContact && (
+            {displayShowContact && displayContactEmail && (
               <a
-                href={`mailto:${profile.email}`}
+                href={`mailto:${displayContactEmail}`}
                 className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#7C5CFC] text-white"
               >
                 <Mail className="w-3.5 h-3.5" />
@@ -245,7 +385,7 @@ export default function PortfolioPage() {
             Featured Projects
           </h2>
           <div className="grid md:grid-cols-2 gap-5">
-            {projects.map((p) => (
+            {displayProjects.map((p) => (
               <div
                 key={p.id}
                 className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#172238] overflow-hidden"
@@ -261,7 +401,7 @@ export default function PortfolioPage() {
                   <h3 className="text-base font-semibold text-slate-900 dark:text-white">{p.title}</h3>
                   <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">{p.description}</p>
                   <div className="pt-2 flex items-center justify-between text-xs">
-                    <span className="font-mono text-slate-400">{p.techStack.slice(0, 4).join(' · ')}</span>
+                    <span className="font-mono text-slate-400">{(p.techStack ?? []).slice(0, 4).join(' · ')}</span>
                     {p.liveUrl && (
                       <a href={p.liveUrl} target="_blank" rel="noreferrer" className="text-[#22D3EE] inline-flex items-center gap-1 hover:underline">
                         <span>Demo</span>
@@ -281,7 +421,7 @@ export default function PortfolioPage() {
               Achievements
             </h2>
             <ul className="list-disc pl-4 space-y-1 text-sm text-slate-700 dark:text-slate-300">
-              {portfolioConfig.achievements.map((a) => <li key={a}>{a}</li>)}
+              {displayAchievements.map((a) => <li key={a}>{a}</li>)}
             </ul>
           </div>
           <div>
@@ -289,7 +429,7 @@ export default function PortfolioPage() {
               Certifications
             </h2>
             <ul className="list-disc pl-4 space-y-1 text-sm text-slate-700 dark:text-slate-300">
-              {portfolioConfig.certifications.map((c) => <li key={c}>{c}</li>)}
+              {displayCertifications.map((c) => <li key={c}>{c}</li>)}
             </ul>
           </div>
         </div>
